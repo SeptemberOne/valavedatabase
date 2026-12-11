@@ -1,0 +1,15 @@
+.dev.vars
+.wrangler
+.git
+.gitignore
+.assetsignore
+worker.js
+wrangler.toml
+archive-seed.js
+index.html.backup
+build_site.js
+extract.js
+items.json
+items_enriched.json
+recovered_articles.json
+_Wrangler code to update site via powershell.txt

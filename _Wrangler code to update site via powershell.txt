@@ -1,0 +1,7 @@
+Open PowerShell in this folder, then:
+npx wrangler deploy --assets=.
+
+
+
+Update wrangler in PowerShell:
+npm install -g wrangler@latest

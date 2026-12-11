@@ -1,0 +1,1657 @@
+import { ARCHIVE_SEED } from './archive-seed.js';
+
+const CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'access-control-allow-headers': 'Content-Type, x-admin-pin',
+};
+
+const JSON_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store, no-cache, must-revalidate',
+  ...CORS_HEADERS
+};
+
+const ADMIN_JSON_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store, no-cache, must-revalidate'
+};
+
+const ADMIN_COOKIE_NAME = 'valve_admin_session';
+const ADMIN_SESSION_TTL = 86400; // 24 hours
+const ADMIN_RATE_LIMIT_MAX = 5;
+const ADMIN_RATE_LIMIT_WINDOW = 900; // 15 minutes
+
+const DEFAULT_WINTER_SETTINGS = {
+  snowfallEnabled: true,
+  snowAccumulationEnabled: true,
+  publicSnowToggleEnabled: true,
+  updatedAt: 0
+};
+
+const PROTECTED_SYSTEM_CATEGORY = {
+  id: 'all',
+  name: 'Összes',
+  name_en: 'All',
+  icon: '🌐',
+  system: true
+};
+
+const DEFAULT_ARCHIVE_CATEGORIES = [
+  { id: 'Half-Life', name: 'Half-Life', icon: '☢️' },
+  { id: 'Counter-Strike', name: 'Counter-Strike', icon: '💣' },
+  { id: 'Steam2 Teraleak', name: 'Steam2 Teraleak', icon: '💾' },
+  { id: 'Portal', name: 'Portal', icon: '🌀' },
+  { id: 'Left 4 Dead', name: 'Left 4 Dead', icon: '🧟' },
+  { id: 'Team Fortress', name: 'Team Fortress', icon: '🎯' },
+  { id: 'Dota 2', name: 'Dota 2', icon: '🛡️' },
+  { id: 'Deadlock', name: 'Deadlock', icon: '⚡' },
+  { id: 'Eszközök', name: 'Eszközök', name_en: 'Tools', icon: '🛠️' },
+  { id: 'Média & Könyv', name: 'Média & Könyvek', name_en: 'Media & Books', icon: '📚' }
+];
+
+function slugifyCategoryId(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+function isReservedCategoryId(id) {
+  const norm = String(id || '').trim().toLowerCase();
+  return norm === 'all' || norm === 'osszes' || norm === 'összes';
+}
+
+async function getArchiveCategories(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('archive_categories');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      await env.NEWS_KV.put('archive_categories', JSON.stringify(DEFAULT_ARCHIVE_CATEGORIES));
+      return DEFAULT_ARCHIVE_CATEGORIES;
+    } catch (_) {}
+  }
+  return DEFAULT_ARCHIVE_CATEGORIES;
+}
+
+function getCategoryDefaultIcon(category) {
+  switch (category) {
+    case 'Eszközök': return 'https://img.icons8.com/fluency/48/maintenance.png';
+    case 'Média & Könyv': return 'https://img.icons8.com/fluency/48/book.png';
+    case 'Steam2 Teraleak': return 'https://img.icons8.com/fluency/48/database.png';
+    default: return 'https://img.icons8.com/fluency/48/xbox-controller--v1.png';
+  }
+}
+
+function validateHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || '').trim());
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function deriveTitleFromDossier(info, category) {
+  const firstLine = String(info || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length > 0) || '';
+  if (!firstLine) return `${category} Archive Entry`;
+  if (firstLine.length <= 76) return firstLine;
+  const cut = firstLine.slice(0, 72);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 35 ? cut.slice(0, lastSpace) : cut) + '…';
+}
+
+function extractYearFromText(text) {
+  const match = String(text || '').match(/\b(199\d|20[0-2]\d)\b/);
+  return match ? match[1] : '';
+}
+
+function computeArchiveCounts(items, categoriesList) {
+  const cats = Array.isArray(categoriesList) ? categoriesList : DEFAULT_ARCHIVE_CATEGORIES;
+  const counts = {};
+  cats.forEach((c) => {
+    if (c && c.id && c.id !== 'all') counts[c.id] = 0;
+  });
+
+  items.forEach((item) => {
+    if (!item) return;
+    if (item.category && Object.prototype.hasOwnProperty.call(counts, item.category)) {
+      counts[item.category] += 1;
+    }
+    if (item.subCategory === 'Steam2 Teraleak' && item.category !== 'Steam2 Teraleak' && Object.prototype.hasOwnProperty.call(counts, 'Steam2 Teraleak')) {
+      counts['Steam2 Teraleak'] += 1;
+    }
+  });
+
+  return {
+    total: items.length,
+    categories: counts
+  };
+}
+
+async function getArchiveItems(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('archive_items');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      // One-time safe migration from ARCHIVE_SEED if KV key does not exist yet
+      await env.NEWS_KV.put('archive_items', JSON.stringify(ARCHIVE_SEED));
+      return ARCHIVE_SEED;
+    } catch (_) {}
+  }
+  return ARCHIVE_SEED;
+}
+
+function parseCookies(request) {
+  const header = request.headers.get('cookie') || '';
+  const cookies = {};
+  header.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx > -1) {
+      const key = part.slice(0, idx).trim();
+      const val = part.slice(idx + 1).trim();
+      if (key) cookies[key] = decodeURIComponent(val);
+    }
+  });
+  return cookies;
+}
+
+async function constantTimeEqual(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(String(a || ''))),
+    crypto.subtle.digest('SHA-256', enc.encode(String(b || '')))
+  ]);
+  const ba = new Uint8Array(ha);
+  const bb = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) {
+    diff |= ba[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+function generateSessionToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function buildSessionCookie(token, maxAge, isHttps) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
+async function verifyAdminSession(request, env) {
+  if (!env || !env.NEWS_KV) return null;
+  const cookies = parseCookies(request);
+  const token = cookies[ADMIN_COOKIE_NAME];
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+
+  const raw = await env.NEWS_KV.get(`admin_session:${token}`);
+  if (!raw) return null;
+  try {
+    const session = JSON.parse(raw);
+    if (!session || typeof session.expiresAt !== 'number' || session.expiresAt <= Date.now()) {
+      await env.NEWS_KV.delete(`admin_session:${token}`);
+      return null;
+    }
+    return { token, session };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function getWinterSettings(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('winter_settings');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          snowfallEnabled: typeof parsed.snowfallEnabled === 'boolean' ? parsed.snowfallEnabled : DEFAULT_WINTER_SETTINGS.snowfallEnabled,
+          snowAccumulationEnabled: typeof parsed.snowAccumulationEnabled === 'boolean' ? parsed.snowAccumulationEnabled : DEFAULT_WINTER_SETTINGS.snowAccumulationEnabled,
+          publicSnowToggleEnabled: typeof parsed.publicSnowToggleEnabled === 'boolean' ? parsed.publicSnowToggleEnabled : DEFAULT_WINTER_SETTINGS.publicSnowToggleEnabled,
+          updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0
+        };
+      }
+    } catch (_) {}
+  }
+  return { ...DEFAULT_WINTER_SETTINGS };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const pathname = url.pathname.toLowerCase();
+
+    // 0. BLOCK SENSITIVE DOTFILES & INTERNAL SOURCE/CONFIG FILES
+    if (
+      pathname.startsWith('/.') ||
+      pathname === '/worker.js' ||
+      pathname === '/wrangler.toml' ||
+      pathname === '/archive-seed.js' ||
+      pathname.endsWith('.backup')
+    ) {
+      return new Response('Not Found', { status: 404 });
+    }
+
+    // 1. HARDCODED ADS.TXT OVERRIDE FOR GOOGLE CRAWLER & ADSENSET
+    if (pathname === '/ads.txt' || pathname.endsWith('/ads.txt')) {
+      return new Response('google.com, pub-2562283179698931, DIRECT, f08c47fec0942fa0\n', {
+        status: 200,
+        headers: { 
+          'content-type': 'text/plain; charset=utf-8',
+          'cache-control': 'public, max-age=3600',
+          'access-control-allow-origin': '*'
+        }
+      });
+    }
+
+    // 2. NEWS API ENDPOINTS (/api/news)
+    if (pathname === '/api/news') {
+      // CORS Preflight
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
+      const adminPin = (env && env.ADMIN_PIN) || 'valve2026';
+
+      // GET /api/news: Return all saved news articles from KV
+      if (request.method === 'GET') {
+        try {
+          let articles = [];
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('articles');
+            if (raw) {
+              articles = JSON.parse(raw);
+            }
+          }
+          return new Response(JSON.stringify(articles), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read news', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // POST /api/news: Add a new article (protected by Admin PIN)
+      if (request.method === 'POST') {
+        try {
+          const body = await request.json();
+          const providedPin = (body.pin || request.headers.get('x-admin-pin') || '').trim();
+
+          if (providedPin !== adminPin) {
+            return new Response(JSON.stringify({ error: 'Invalid Admin PIN' }), {
+              status: 401,
+              headers: JSON_HEADERS
+            });
+          }
+
+          if (!body.title || !body.title.trim()) {
+            return new Response(JSON.stringify({ error: 'Article title is required' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+          if (!body.image || !body.image.trim()) {
+            return new Response(JSON.stringify({ error: 'Article image URL is required' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+
+          const newArticle = {
+            id: 'news-' + Date.now(),
+            title: body.title.trim(),
+            title_en: (body.title_en || body.title).trim(),
+            date: (body.date || '').trim(),
+            date_en: (body.date_en || body.date || '').trim(),
+            tag: (body.tag || 'Valve').trim(),
+            tag_en: (body.tag_en || body.tag || 'Valve').trim(),
+            image: body.image.trim(),
+            url: (body.url || '#').trim(),
+            desc: (body.desc || '').trim(),
+            desc_en: (body.desc_en || body.desc || '').trim(),
+            createdAt: Date.now()
+          };
+
+          let articles = [];
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('articles');
+            if (raw) {
+              articles = JSON.parse(raw);
+            }
+          }
+
+          articles.unshift(newArticle);
+
+          if (env && env.NEWS_KV) {
+            await env.NEWS_KV.put('articles', JSON.stringify(articles));
+          }
+
+          return new Response(JSON.stringify({ success: true, article: newArticle, articles }), {
+            status: 201,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to save news', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // DELETE /api/news: Delete an article by ID (protected by Admin PIN)
+      if (request.method === 'DELETE') {
+        try {
+          const providedPin = (request.headers.get('x-admin-pin') || url.searchParams.get('pin') || '').trim();
+
+          if (providedPin !== adminPin) {
+            return new Response(JSON.stringify({ error: 'Invalid Admin PIN' }), {
+              status: 401,
+              headers: JSON_HEADERS
+            });
+          }
+
+          const idToDelete = url.searchParams.get('id');
+          if (!idToDelete) {
+            return new Response(JSON.stringify({ error: 'Missing article id parameter' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+
+          let articles = [];
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('articles');
+            if (raw) {
+              articles = JSON.parse(raw);
+            }
+          }
+
+          articles = articles.filter(a => a.id !== idToDelete);
+
+          if (env && env.NEWS_KV) {
+            await env.NEWS_KV.put('articles', JSON.stringify(articles));
+          }
+
+          return new Response(JSON.stringify({ success: true, deleted: idToDelete, articles }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to delete news', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 3. HIGH SCORE API ENDPOINTS (/api/highscore)
+    if (pathname === '/api/highscore') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
+      // GET /api/highscore: Return current global high score
+      if (request.method === 'GET') {
+        try {
+          let score = 14520;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('highscore');
+            if (stored !== null) {
+              score = parseInt(stored, 10) || 0;
+            } else {
+              await env.NEWS_KV.put('highscore', '14520');
+            }
+          }
+          return new Response(JSON.stringify({ highscore: score }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read highscore', highscore: 14520 }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // POST /api/highscore: Submit a new score, update if higher
+      if (request.method === 'POST') {
+        try {
+          const body = await request.json();
+          const submittedScore = parseInt(body.score, 10);
+
+          if (isNaN(submittedScore) || submittedScore < 0 || submittedScore > 1000000) {
+            return new Response(JSON.stringify({ error: 'Invalid score value' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+
+          let currentBest = 14520;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('highscore');
+            if (stored !== null) {
+              currentBest = parseInt(stored, 10) || 0;
+            }
+          }
+
+          let isNewRecord = false;
+          if (submittedScore > currentBest) {
+            currentBest = submittedScore;
+            isNewRecord = true;
+            if (env && env.NEWS_KV) {
+              await env.NEWS_KV.put('highscore', currentBest.toString());
+            }
+          }
+
+          return new Response(JSON.stringify({ success: true, highscore: currentBest, isNewRecord }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to update highscore', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 4. VISITORS API ENDPOINTS (/api/visitors)
+    if (pathname === '/api/visitors') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
+      // GET /api/visitors: Return current visitor count
+      if (request.method === 'GET') {
+        try {
+          let count = 1006;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('visitors');
+            if (stored !== null) {
+              count = parseInt(stored, 10) || 1006;
+            } else {
+              await env.NEWS_KV.put('visitors', '1006');
+            }
+          }
+          return new Response(JSON.stringify({ visitors: count }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read visitors', visitors: 1006 }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // POST /api/visitors: Increment visitor count for a new session
+      if (request.method === 'POST') {
+        try {
+          let count = 1006;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('visitors');
+            if (stored !== null) {
+              count = parseInt(stored, 10) || 1006;
+            }
+            count += 1;
+            await env.NEWS_KV.put('visitors', count.toString());
+          }
+          return new Response(JSON.stringify({ success: true, visitors: count }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to increment visitors', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 5. GABEN SANCTUM HITS API ENDPOINTS (/api/gaben)
+    if (pathname === '/api/gaben') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
+      // GET /api/gaben: Return current global GabeN hits count
+      if (request.method === 'GET') {
+        try {
+          let hits = 116;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('gaben_hits');
+            if (stored !== null) {
+              hits = parseInt(stored, 10) || 116;
+            } else {
+              await env.NEWS_KV.put('gaben_hits', '116');
+            }
+          }
+          return new Response(JSON.stringify({ hits }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read hits', hits: 116 }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // POST /api/gaben: Increment GabeN hits count (supports delta for batched clicks)
+      if (request.method === 'POST') {
+        try {
+          let delta = 1;
+          try {
+            const body = await request.json();
+            if (body && typeof body.delta === 'number') {
+              delta = Math.max(1, Math.min(100, Math.floor(body.delta)));
+            }
+          } catch (_) {}
+
+          let hits = 116;
+          if (env && env.NEWS_KV) {
+            const stored = await env.NEWS_KV.get('gaben_hits');
+            if (stored !== null) {
+              hits = parseInt(stored, 10) || 116;
+            }
+            hits += delta;
+            await env.NEWS_KV.put('gaben_hits', hits.toString());
+          }
+          return new Response(JSON.stringify({ success: true, hits }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to increment hits', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 6. DOWNLOAD COUNTERS API ENDPOINTS (/api/downloads)
+    if (pathname === '/api/downloads') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+
+      // GET /api/downloads: Return all download counts (or single if ?id=...)
+      if (request.method === 'GET') {
+        try {
+          let counts = {};
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('download_counts');
+            if (raw) {
+              try { counts = JSON.parse(raw) || {}; } catch (_) {}
+            }
+          }
+          const singleId = url.searchParams.get('id');
+          if (singleId) {
+            return new Response(JSON.stringify({ id: singleId, count: counts[singleId] || 0 }), {
+              status: 200,
+              headers: JSON_HEADERS
+            });
+          }
+          return new Response(JSON.stringify({ downloads: counts }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read downloads', details: err.message, downloads: {} }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      // POST /api/downloads: Increment download count for an item { id: "..." }
+      if (request.method === 'POST') {
+        try {
+          let id = '';
+          try {
+            const body = await request.json();
+            id = (body && body.id ? String(body.id) : '').trim();
+          } catch (_) {}
+
+          if (!id) {
+            id = (url.searchParams.get('id') || '').trim();
+          }
+
+          if (!id) {
+            return new Response(JSON.stringify({ error: 'Item id is required' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+
+          // Sanitize key (safe alphanumeric + underscores/hyphens, max 100 chars)
+          const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100);
+
+          let counts = {};
+          let newCount = 1;
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('download_counts');
+            if (raw) {
+              try { counts = JSON.parse(raw) || {}; } catch (_) {}
+            }
+            newCount = (parseInt(counts[safeId], 10) || 0) + 1;
+            counts[safeId] = newCount;
+            await env.NEWS_KV.put('download_counts', JSON.stringify(counts));
+          }
+
+          return new Response(JSON.stringify({ success: true, id: safeId, count: newCount, downloads: counts }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to increment download count', details: err.message }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 6.5 PUBLIC WINTER SETTINGS ENDPOINT (/api/winter-settings)
+    if (pathname === '/api/winter-settings') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method === 'GET') {
+        const settings = await getWinterSettings(env);
+        return new Response(JSON.stringify(settings), {
+          status: 200,
+          headers: JSON_HEADERS
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 6.6 ADMIN AUTHENTICATION & SETTINGS API (/api/admin/*)
+    if (pathname === '/api/admin/login') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const expectedPassword = env.ADMIN_PASSWORD || '';
+      if (!expectedPassword) {
+        return new Response(JSON.stringify({ error: 'Admin password secret is not configured' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const clientIp = (request.headers.get('cf-connecting-ip') || 'local').replace(/[^a-zA-Z0-9_.:-]/g, '_');
+      const rlKey = `admin_rl:${clientIp}`;
+      let rlData = { count: 0, resetAt: Date.now() + ADMIN_RATE_LIMIT_WINDOW * 1000 };
+
+      try {
+        const rawRl = await env.NEWS_KV.get(rlKey);
+        if (rawRl) {
+          const parsedRl = JSON.parse(rawRl);
+          if (parsedRl && parsedRl.resetAt > Date.now()) {
+            rlData = parsedRl;
+          }
+        }
+      } catch (_) {}
+
+      if (rlData.count >= ADMIN_RATE_LIMIT_MAX) {
+        return new Response(JSON.stringify({ error: 'Too many failed login attempts. Please try again in 15 minutes.' }), {
+          status: 429,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (_) {}
+
+      const providedPassword = typeof body.password === 'string' ? body.password : '';
+      const isMatch = providedPassword.length > 0 && await constantTimeEqual(providedPassword, expectedPassword);
+
+      if (!isMatch) {
+        rlData.count += 1;
+        await env.NEWS_KV.put(rlKey, JSON.stringify(rlData), { expirationTtl: ADMIN_RATE_LIMIT_WINDOW });
+        return new Response(JSON.stringify({ error: 'Incorrect administrator password.' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      await env.NEWS_KV.delete(rlKey);
+
+      const token = generateSessionToken();
+      const now = Date.now();
+      const sessionPayload = {
+        createdAt: now,
+        expiresAt: now + ADMIN_SESSION_TTL * 1000
+      };
+      await env.NEWS_KV.put(`admin_session:${token}`, JSON.stringify(sessionPayload), {
+        expirationTtl: ADMIN_SESSION_TTL
+      });
+
+      const isHttps = url.protocol === 'https:';
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: {
+          ...ADMIN_JSON_HEADERS,
+          'set-cookie': buildSessionCookie(token, ADMIN_SESSION_TTL, isHttps)
+        }
+      });
+    }
+
+    if (pathname === '/api/admin/logout') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      const verified = await verifyAdminSession(request, env);
+      if (verified && env && env.NEWS_KV) {
+        await env.NEWS_KV.delete(`admin_session:${verified.token}`);
+      }
+      const isHttps = url.protocol === 'https:';
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: {
+          ...ADMIN_JSON_HEADERS,
+          'set-cookie': buildSessionCookie('', 0, isHttps)
+        }
+      });
+    }
+
+    if (pathname === '/api/admin/settings') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const settings = await getWinterSettings(env);
+        return new Response(JSON.stringify(settings), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'POST') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        if (
+          typeof body.snowfallEnabled !== 'boolean' ||
+          typeof body.snowAccumulationEnabled !== 'boolean' ||
+          typeof body.publicSnowToggleEnabled !== 'boolean'
+        ) {
+          return new Response(JSON.stringify({ error: 'All three settings must be boolean values' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const updatedSettings = {
+          snowfallEnabled: body.snowfallEnabled,
+          snowAccumulationEnabled: body.snowAccumulationEnabled,
+          publicSnowToggleEnabled: body.publicSnowToggleEnabled,
+          updatedAt: Date.now()
+        };
+
+        await env.NEWS_KV.put('winter_settings', JSON.stringify(updatedSettings));
+        return new Response(JSON.stringify({ success: true, settings: updatedSettings }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.6b PUBLIC ARCHIVE READ ENDPOINT (/api/archive)
+    if (pathname === '/api/archive') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method === 'GET') {
+        const [items, categories] = await Promise.all([
+          getArchiveItems(env),
+          getArchiveCategories(env)
+        ]);
+        return new Response(JSON.stringify({
+          items,
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...categories],
+          counts: computeArchiveCounts(items, categories)
+        }), {
+          status: 200,
+          headers: JSON_HEADERS
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    // 6.6c ADMIN ARCHIVE CRUD API (/api/admin/archive)
+    if (pathname === '/api/admin/archive') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const [items, categories] = await Promise.all([
+          getArchiveItems(env),
+          getArchiveCategories(env)
+        ]);
+        return new Response(JSON.stringify({
+          items,
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...categories],
+          counts: computeArchiveCounts(items, categories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'POST') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const categories = await getArchiveCategories(env);
+        const category = typeof body.category === 'string' ? body.category.trim() : '';
+        if (!category || category === 'all' || !categories.some((c) => c.id === category)) {
+          return new Response(JSON.stringify({ error: 'Please select a valid archive category (cannot upload into Összes).' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const rawUrl = typeof body.downloadUrl === 'string' ? body.downloadUrl.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        if (!title) {
+          return new Response(JSON.stringify({ error: 'Please enter an Archive Title.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const validUrl = validateHttpUrl(rawUrl);
+        if (!validUrl) {
+          return new Response(JSON.stringify({ error: 'Please enter a valid HTTP or HTTPS download URL.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const info = typeof body.info === 'string' ? body.info.trim() : '';
+        if (!info) {
+          return new Response(JSON.stringify({ error: 'Please enter a Dossier description.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const items = await getArchiveItems(env);
+
+        // Prevent accidental duplicate submission within 10 seconds
+        const now = Date.now();
+        const recentDuplicate = items.find((it) =>
+          it &&
+          it.category === category &&
+          it.title === title &&
+          it.downloadUrl === rawUrl &&
+          it.info === info &&
+          typeof it.createdAt === 'number' &&
+          (now - it.createdAt) < 10000
+        );
+        if (recentDuplicate) {
+          return new Response(JSON.stringify({ error: 'Duplicate submission detected. This entry was just added.' }), {
+            status: 409,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const derivedYear = extractYearFromText(title);
+
+        const newItem = {
+          id: 'dl_archive_' + now + '_' + Math.random().toString(36).slice(2, 6),
+          title,
+          title_en: title,
+          icon: getCategoryDefaultIcon(category),
+          downloadUrl: rawUrl,
+          info,
+          info_en: info,
+          year: derivedYear,
+          category,
+          customEntry: true,
+          createdAt: now
+        };
+
+        const updatedItems = [newItem, ...items];
+        await env.NEWS_KV.put('archive_items', JSON.stringify(updatedItems));
+
+        return new Response(JSON.stringify({
+          success: true,
+          item: newItem,
+          items: updatedItems,
+          counts: computeArchiveCounts(updatedItems, categories)
+        }), {
+          status: 201,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        const category = typeof body.category === 'string' ? body.category.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const rawUrl = typeof body.downloadUrl === 'string' ? body.downloadUrl.trim() : '';
+        const info = typeof body.info === 'string' ? body.info.trim() : '';
+        const categories = await getArchiveCategories(env);
+
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Missing entry ID.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!category || category === 'all' || !categories.some((c) => c.id === category)) {
+          return new Response(JSON.stringify({ error: 'Please select a valid archive category.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!title) {
+          return new Response(JSON.stringify({ error: 'Please enter an Archive Title.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!validateHttpUrl(rawUrl)) {
+          return new Response(JSON.stringify({ error: 'Please enter a valid HTTP or HTTPS download URL.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!info) {
+          return new Response(JSON.stringify({ error: 'Please enter a Dossier description.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const items = await getArchiveItems(env);
+        const idx = items.findIndex((it) => it && it.id === id);
+        if (idx === -1) {
+          return new Response(JSON.stringify({ error: 'Archive entry not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const existing = items[idx];
+        const updatedItem = {
+          ...existing,
+          category,
+          title,
+          title_en: title,
+          downloadUrl: rawUrl,
+          info,
+          info_en: info,
+          updatedAt: Date.now()
+        };
+
+        if (existing.customEntry) {
+          updatedItem.year = extractYearFromText(title) || existing.year || '';
+          updatedItem.icon = getCategoryDefaultIcon(category);
+        }
+
+        if (category !== 'Steam2 Teraleak' && updatedItem.subCategory === 'Steam2 Teraleak' && existing.category === 'Steam2 Teraleak') {
+          delete updatedItem.subCategory;
+        }
+
+        const updatedItems = [...items];
+        updatedItems[idx] = updatedItem;
+        await env.NEWS_KV.put('archive_items', JSON.stringify(updatedItems));
+
+        return new Response(JSON.stringify({
+          success: true,
+          item: updatedItem,
+          items: updatedItems,
+          counts: computeArchiveCounts(updatedItems, categories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        let id = url.searchParams.get('id') || '';
+        if (!id) {
+          try {
+            const body = await request.json();
+            id = body && body.id ? String(body.id).trim() : '';
+          } catch (_) {}
+        }
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Missing entry ID.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const [items, categories] = await Promise.all([
+          getArchiveItems(env),
+          getArchiveCategories(env)
+        ]);
+        const nextItems = items.filter((it) => it && it.id !== id);
+        if (nextItems.length === items.length) {
+          return new Response(JSON.stringify({ error: 'Archive entry not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        await env.NEWS_KV.put('archive_items', JSON.stringify(nextItems));
+
+        return new Response(JSON.stringify({
+          success: true,
+          items: nextItems,
+          counts: computeArchiveCounts(nextItems, categories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.6c2 ADMIN ARCHIVE REORDER API (/api/admin/archive/reorder)
+    if (pathname === '/api/admin/archive/reorder') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (_) {
+        return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (!Array.isArray(body.orderedIds)) {
+        return new Response(JSON.stringify({ error: 'orderedIds array is required.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const [items, categories] = await Promise.all([
+        getArchiveItems(env),
+        getArchiveCategories(env)
+      ]);
+
+      const byId = new Map();
+      items.forEach((it) => {
+        if (it && it.id) byId.set(it.id, it);
+      });
+
+      const reordered = [];
+      const seen = new Set();
+      body.orderedIds.forEach((rawId) => {
+        const id = typeof rawId === 'string' ? rawId : '';
+        if (id && byId.has(id) && !seen.has(id)) {
+          seen.add(id);
+          reordered.push(byId.get(id));
+        }
+      });
+
+      // Append any remaining items not listed so no entry is ever lost
+      items.forEach((it) => {
+        if (it && it.id && !seen.has(it.id)) {
+          seen.add(it.id);
+          reordered.push(it);
+        }
+      });
+
+      await env.NEWS_KV.put('archive_items', JSON.stringify(reordered));
+
+      return new Response(JSON.stringify({
+        success: true,
+        items: reordered,
+        counts: computeArchiveCounts(reordered, categories)
+      }), {
+        status: 200,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.6c3 ADMIN ARCHIVE STATISTICS API (/api/admin/stats)
+    if (pathname === '/api/admin/stats') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'GET') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const [items, categories, rawDownloads] = await Promise.all([
+        getArchiveItems(env),
+        getArchiveCategories(env),
+        env && env.NEWS_KV ? env.NEWS_KV.get('download_counts') : Promise.resolve(null)
+      ]);
+
+      let downloadCounts = {};
+      if (rawDownloads) {
+        try { downloadCounts = JSON.parse(rawDownloads) || {}; } catch (_) {}
+      }
+
+      let totalDownloads = 0;
+      items.forEach((it) => {
+        if (!it || !it.id) return;
+        const safeId = String(it.id).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100);
+        totalDownloads += parseInt(downloadCounts[safeId], 10) || 0;
+      });
+
+      const countsObj = computeArchiveCounts(items, categories);
+      const categoryDistribution = categories.map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        icon: cat.icon || '📁',
+        count: countsObj.categories[cat.id] || 0
+      }));
+
+      const catLookup = new Map(categories.map((c) => [c.id, c]));
+      const recentlyAdded = [...items]
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 5)
+        .map((it) => {
+          const catMeta = catLookup.get(it.category);
+          return {
+            id: it.id,
+            title: it.title || it.title_en || it.id,
+            category: it.category,
+            categoryLabel: catMeta ? `${catMeta.icon || '📁'} ${catMeta.name}` : it.category,
+            createdAt: it.createdAt || null
+          };
+        });
+
+      return new Response(JSON.stringify({
+        totalDownloads,
+        totalEntries: items.length,
+        categoryDistribution,
+        recentlyAdded
+      }), {
+        status: 200,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.6d ADMIN CATEGORY MANAGEMENT API (/api/admin/categories)
+    if (pathname === '/api/admin/categories') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const [items, categories] = await Promise.all([
+          getArchiveItems(env),
+          getArchiveCategories(env)
+        ]);
+        return new Response(JSON.stringify({
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...categories],
+          counts: computeArchiveCounts(items, categories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'POST') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const icon = typeof body.icon === 'string' ? body.icon.trim() : '';
+        let id = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!id) id = slugifyCategoryId(name);
+
+        if (!name) {
+          return new Response(JSON.stringify({ error: 'Category name is required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!icon) {
+          return new Response(JSON.stringify({ error: 'Category icon/emoji is required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!id || isReservedCategoryId(id)) {
+          return new Response(JSON.stringify({ error: 'Invalid or reserved category identifier.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const [categories, items] = await Promise.all([
+          getArchiveCategories(env),
+          getArchiveItems(env)
+        ]);
+
+        const duplicate = categories.some((c) => c.id.toLowerCase() === id.toLowerCase());
+        if (duplicate) {
+          return new Response(JSON.stringify({ error: `Category identifier "${id}" already exists.` }), {
+            status: 409,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const newCategory = {
+          id,
+          name,
+          icon,
+          createdAt: Date.now()
+        };
+
+        const updatedCategories = [...categories, newCategory];
+        await env.NEWS_KV.put('archive_categories', JSON.stringify(updatedCategories));
+
+        return new Response(JSON.stringify({
+          success: true,
+          category: newCategory,
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...updatedCategories],
+          counts: computeArchiveCounts(items, updatedCategories)
+        }), {
+          status: 201,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const originalId = typeof body.originalId === 'string' ? body.originalId.trim() : '';
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const icon = typeof body.icon === 'string' ? body.icon.trim() : '';
+        let newId = typeof body.id === 'string' ? body.id.trim() : originalId;
+
+        if (!originalId || isReservedCategoryId(originalId)) {
+          return new Response(JSON.stringify({ error: 'Protected system category cannot be edited.' }), {
+            status: 403,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (!name || !icon || !newId || isReservedCategoryId(newId)) {
+          return new Response(JSON.stringify({ error: 'Valid category name, icon, and identifier are required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const [categories, items] = await Promise.all([
+          getArchiveCategories(env),
+          getArchiveItems(env)
+        ]);
+
+        const idx = categories.findIndex((c) => c.id === originalId);
+        if (idx === -1) {
+          return new Response(JSON.stringify({ error: 'Category not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        if (newId !== originalId && categories.some((c, i) => i !== idx && c.id.toLowerCase() === newId.toLowerCase())) {
+          return new Response(JSON.stringify({ error: `Category identifier "${newId}" is already in use.` }), {
+            status: 409,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const updatedCategories = [...categories];
+        const existingCat = updatedCategories[idx];
+        const updatedCat = {
+          ...existingCat,
+          id: newId,
+          name,
+          icon,
+          updatedAt: Date.now()
+        };
+        if (existingCat.name_en && existingCat.name !== name) {
+          updatedCat.name_en = name;
+        }
+        updatedCategories[idx] = updatedCat;
+        await env.NEWS_KV.put('archive_categories', JSON.stringify(updatedCategories));
+
+        let updatedItems = items;
+        if (newId !== originalId) {
+          updatedItems = items.map((item) => {
+            if (!item) return item;
+            let changed = false;
+            const copy = { ...item };
+            if (copy.category === originalId) {
+              copy.category = newId;
+              changed = true;
+            }
+            if (copy.subCategory === originalId) {
+              copy.subCategory = newId;
+              changed = true;
+            }
+            return changed ? copy : item;
+          });
+          await env.NEWS_KV.put('archive_items', JSON.stringify(updatedItems));
+        }
+
+        return new Response(JSON.stringify({
+          success: true,
+          category: updatedCat,
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...updatedCategories],
+          items: updatedItems,
+          counts: computeArchiveCounts(updatedItems, updatedCategories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {}
+
+        const id = (typeof body.id === 'string' ? body.id.trim() : '') || (url.searchParams.get('id') || '').trim();
+        const mode = typeof body.mode === 'string' ? body.mode.trim() : (url.searchParams.get('mode') || '').trim();
+        const targetCategoryId = typeof body.targetCategoryId === 'string' ? body.targetCategoryId.trim() : (url.searchParams.get('targetCategoryId') || '').trim();
+
+        if (!id || isReservedCategoryId(id)) {
+          return new Response(JSON.stringify({ error: 'Protected system category Összes cannot be deleted.' }), {
+            status: 403,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const [categories, items] = await Promise.all([
+          getArchiveCategories(env),
+          getArchiveItems(env)
+        ]);
+
+        const catExists = categories.some((c) => c.id === id);
+        if (!catExists) {
+          return new Response(JSON.stringify({ error: 'Category not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const affectedCount = items.filter((it) => it && (it.category === id || it.subCategory === id)).length;
+
+        let nextItems = items;
+        if (affectedCount > 0) {
+          if (mode === 'move') {
+            if (!targetCategoryId || targetCategoryId === id || isReservedCategoryId(targetCategoryId) || !categories.some((c) => c.id === targetCategoryId)) {
+              return new Response(JSON.stringify({ error: 'Please select a valid target category to move entries into.' }), {
+                status: 400,
+                headers: ADMIN_JSON_HEADERS
+              });
+            }
+            nextItems = items.map((it) => {
+              if (!it) return it;
+              const copy = { ...it };
+              if (copy.category === id) copy.category = targetCategoryId;
+              if (copy.subCategory === id) {
+                if (copy.category !== targetCategoryId) copy.subCategory = targetCategoryId;
+                else delete copy.subCategory;
+              }
+              return copy;
+            });
+          } else if (mode === 'delete_entries') {
+            nextItems = items
+              .filter((it) => !it || it.category !== id)
+              .map((it) => {
+                if (it && it.subCategory === id) {
+                  const copy = { ...it };
+                  delete copy.subCategory;
+                  return copy;
+                }
+                return it;
+              });
+          } else {
+            return new Response(JSON.stringify({
+              error: `Category contains ${affectedCount} archive entries. Choose whether to move or delete them.`,
+              entryCount: affectedCount
+            }), {
+              status: 400,
+              headers: ADMIN_JSON_HEADERS
+            });
+          }
+
+          await env.NEWS_KV.put('archive_items', JSON.stringify(nextItems));
+        }
+
+        const nextCategories = categories.filter((c) => c.id !== id);
+        await env.NEWS_KV.put('archive_categories', JSON.stringify(nextCategories));
+
+        return new Response(JSON.stringify({
+          success: true,
+          categories: [PROTECTED_SYSTEM_CATEGORY, ...nextCategories],
+          items: nextItems,
+          counts: computeArchiveCounts(nextItems, nextCategories)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.7 ADMIN PAGES (/admin, /admin-login.html, /admin-dashboard.html)
+    if (pathname === '/admin-login.html' || pathname === '/admin-dashboard.html') {
+      return Response.redirect(new URL('/admin', request.url).toString(), 302);
+    }
+
+    if (pathname === '/admin' || pathname === '/admin/') {
+      const verified = await verifyAdminSession(request, env);
+      const targetAsset = verified ? '/admin-dashboard.html' : '/admin-login.html';
+      if (env && env.ASSETS) {
+        const assetRes = await env.ASSETS.fetch(new Request(new URL(targetAsset, request.url), request));
+        const headers = new Headers(assetRes.headers);
+        headers.set('cache-control', 'no-store, no-cache, must-revalidate');
+        return new Response(assetRes.body, {
+          status: assetRes.status,
+          headers
+        });
+      }
+    }
+
+    // 6.8 TIMELINE ROUTE SUPPORT (/timeline, /timeline/)
+    if (pathname === '/timeline' || pathname === '/timeline/' || pathname.startsWith('/timeline/')) {
+      if (env && env.ASSETS) {
+        const indexUrl = new URL('/', request.url);
+        return env.ASSETS.fetch(new Request(indexUrl, request));
+      }
+    }
+
+    // 7. Serve static assets via ASSETS binding
+    if (env && env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
+    return fetch(request);
+  }
+};

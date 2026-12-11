@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Valve Database – Administration</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-primary: #0b0f14;
+      --bg-surface: #121821;
+      --bg-card: #151d28;
+      --border-subtle: #1e2a38;
+      --lambda-orange: #ff7700;
+      --steam-blue: #66c0f4;
+      --valve-red: #e63946;
+      --emerald: #10b981;
+      --text-primary: #e6edf3;
+      --text-secondary: #8da2b5;
+      --text-muted: #64788c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top center, #131e2c 0%, var(--bg-primary) 65%);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      padding: 28px 20px 60px;
+    }
+    .admin-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+    .admin-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .brand-block h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lambda-badge {
+      background: var(--lambda-orange);
+      color: #000;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      box-shadow: 0 0 12px rgba(255, 119, 0, 0.45);
+    }
+    .brand-block p {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-secondary {
+      background: #141f2c;
+      border: 1px solid #26394e;
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-secondary:hover {
+      background: #1b2b3d;
+      border-color: var(--steam-blue);
+      color: #fff;
+    }
+    .btn-logout {
+      background: rgba(230, 57, 70, 0.14);
+      border: 1px solid rgba(230, 57, 70, 0.45);
+      color: #ff8a93;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-logout:hover {
+      background: rgba(230, 57, 70, 0.26);
+      color: #fff;
+      border-color: var(--valve-red);
+    }
+    .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+    }
+    .panel-stripe {
+      height: 3px;
+      background: linear-gradient(90deg, var(--steam-blue), var(--lambda-orange), var(--valve-red));
+    }
+    .panel-header {
+      padding: 18px 24px;
+      background: linear-gradient(90deg, #131c26 0%, #172332 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .panel-section-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      color: var(--steam-blue);
+      text-transform: uppercase;
+    }
+    .panel-section-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .panel-body {
+      padding: 22px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Statistics Section */
+    .stats-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .stat-kpi-card {
+      background: var(--bg-card);
+      border: 1px solid #203042;
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.2s ease;
+    }
+    .stat-kpi-card:hover {
+      border-color: #2f4a66;
+    }
+    .stat-kpi-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-secondary);
+    }
+    .stat-kpi-value {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.1;
+    }
+    .stat-kpi-value.accent-orange { color: var(--lambda-orange); }
+    .stat-kpi-value.accent-blue { color: var(--steam-blue); }
+    .stat-kpi-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .stat-subpanel {
+      background: var(--bg-card);
+      border: 1px solid #203042;
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .stat-subpanel-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .dist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .dist-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 44px;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.83rem;
+    }
+    .dist-label {
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dist-bar-track {
+      height: 10px;
+      background: #0d131b;
+      border: 1px solid #1e2d3d;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .dist-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--steam-blue), var(--lambda-orange));
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+    .dist-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--steam-blue);
+      text-align: right;
+    }
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .recent-item {
+      width: 100%;
+      background: #101720;
+      border: 1px solid #1f2e40;
+      border-radius: 6px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .recent-item:hover {
+      background: #16212e;
+      border-color: var(--steam-blue);
+    }
+    .recent-item-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: #fff;
+    }
+    .recent-item-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .setting-row {
+      background: var(--bg-card);
+      border: 1px solid #203042;
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+    }
+    .setting-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .setting-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .setting-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .status-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      letter-spacing: 0.5px;
+    }
+    .status-badge.on {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .status-badge.off {
+      background: rgba(100, 116, 139, 0.16);
+      color: #94a3b8;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+    }
+    .system-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(255, 119, 0, 0.14);
+      border: 1px solid rgba(255, 119, 0, 0.35);
+      color: #ffb36b;
+      white-space: nowrap;
+    }
+    .setting-desc {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 54px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #1c2836;
+      border: 1px solid #2c4159;
+      border-radius: 30px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      top: 3px;
+      background: #94a3b8;
+      border-radius: 50%;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: rgba(16, 185, 129, 0.25);
+      border-color: var(--emerald);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(24px);
+      background: #34d399;
+    }
+    .panel-footer {
+      padding: 18px 24px;
+      background: #0e141c;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .feedback-msg {
+      font-size: 0.85rem;
+      min-height: 20px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .feedback-msg.success { color: #34d399; }
+    .feedback-msg.error { color: #ff8a93; }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff7700 0%, #e05d00 100%);
+      color: #0b0f14;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 22px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(255, 119, 0, 0.35);
+    }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-danger {
+      background: linear-gradient(135deg, #e63946 0%, #c1121f 100%);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+    }
+    .btn-danger:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    /* Forms & Counts */
+    .archive-form {
+      background: var(--bg-card);
+      border: 1px solid #203042;
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 120px 1fr;
+      gap: 14px;
+    }
+    .form-field label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 7px;
+    }
+    .form-control {
+      width: 100%;
+      background: #0d131b;
+      border: 1px solid #24364a;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.92rem;
+      padding: 10px 12px;
+      font-family: inherit;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--lambda-orange);
+      box-shadow: 0 0 12px rgba(255, 119, 0, 0.22);
+      background: #111a24;
+    }
+    textarea.form-control {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .form-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .counts-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 12px 14px;
+      background: #0e141c;
+      border: 1px solid #1e2b3a;
+      border-radius: 8px;
+    }
+    .count-chip {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: #141d28;
+      border: 1px solid #223244;
+      padding: 4px 10px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .count-chip strong {
+      color: var(--steam-blue);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .count-chip.total-chip strong {
+      color: var(--lambda-orange);
+    }
+
+    /* Admin Tables & Drag-and-Drop */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #203042;
+      border-radius: 8px;
+      background: #0e141c;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    .admin-table th {
+      background: #131c26;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 12px 12px;
+      border-bottom: 1px solid #203042;
+      white-space: nowrap;
+    }
+    .admin-table td {
+      padding: 12px 12px;
+      border-bottom: 1px solid #192432;
+      vertical-align: top;
+      color: var(--text-primary);
+    }
+    .admin-table tr:last-child td { border-bottom: none; }
+    .admin-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .admin-table tr.dragging {
+      opacity: 0.45;
+      background: rgba(255, 119, 0, 0.12);
+    }
+    .admin-table tr.drag-over-top td {
+      box-shadow: inset 0 2px 0 var(--lambda-orange);
+    }
+    .admin-table tr.drag-over-bottom td {
+      box-shadow: inset 0 -2px 0 var(--lambda-orange);
+    }
+    .order-cell {
+      white-space: nowrap;
+      width: 96px;
+    }
+    .order-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      background: #141f2c;
+      border: 1px solid #25384d;
+      color: var(--text-secondary);
+      cursor: grab;
+      font-size: 0.9rem;
+      user-select: none;
+      touch-action: none;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+      border-color: var(--lambda-orange);
+      color: var(--lambda-orange);
+    }
+    .move-btn {
+      width: 24px;
+      height: 26px;
+      border-radius: 4px;
+      background: #141f2c;
+      border: 1px solid #25384d;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 0.75rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .move-btn:hover:not(:disabled) {
+      border-color: var(--steam-blue);
+      color: #fff;
+    }
+    .move-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .title-cell {
+      font-weight: 600;
+      color: #fff;
+      min-width: 170px;
+      max-width: 220px;
+    }
+    .entry-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      word-break: break-all;
+      max-width: 130px;
+    }
+    .cat-pill {
+      display: inline-block;
+      background: rgba(102, 192, 244, 0.14);
+      border: 1px solid rgba(102, 192, 244, 0.3);
+      color: var(--steam-blue);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .url-cell {
+      max-width: 185px;
+      word-break: break-all;
+    }
+    .url-cell a {
+      color: #7dd3fc;
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+    }
+    .url-cell a:hover { text-decoration: underline; }
+    .dossier-cell {
+      max-width: 240px;
+      color: var(--text-secondary);
+      font-size: 0.81rem;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      white-space: pre-wrap;
+    }
+    .date-cell {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .action-btns {
+      display: flex;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .btn-edit {
+      background: rgba(102, 192, 244, 0.14);
+      border-color: rgba(102, 192, 244, 0.35);
+      color: var(--steam-blue);
+    }
+    .btn-edit:hover { background: rgba(102, 192, 244, 0.26); color: #fff; }
+    .btn-delete {
+      background: rgba(230, 57, 70, 0.14);
+      border-color: rgba(230, 57, 70, 0.35);
+      color: #ff8a93;
+    }
+    .btn-delete:hover { background: rgba(230, 57, 70, 0.28); color: #fff; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 13, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-surface);
+      border: 1px solid #283a4e;
+      border-radius: 10px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      background: #131c26;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.05rem;
+      color: #fff;
+      text-transform: uppercase;
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-footer {
+      padding: 14px 20px;
+      background: #0e141c;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .delete-option-box {
+      background: #141d28;
+      border: 1px solid #24364a;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .delete-option-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      color: #fff;
+    }
+    .delete-option-hint {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      padding-left: 24px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 720px) {
+      .stats-kpi-grid { grid-template-columns: 1fr; }
+      .dist-row { grid-template-columns: 130px 1fr 36px; gap: 8px; }
+      .recent-item { flex-direction: column; align-items: flex-start; }
+      .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+      .setting-row { flex-direction: column; align-items: flex-start; }
+      .panel-footer, .form-actions { flex-direction: column; align-items: stretch; }
+      .btn-primary { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-container">
+    <div class="admin-topbar">
+      <div class="brand-block">
+        <h1><span class="lambda-badge">λ</span> Valve Database – Administration</h1>
+      </div>
+      <div class="topbar-actions">
+        <a href="/" class="btn-secondary">← Back to Website</a>
+        <button type="button" class="btn-logout" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+
+    <!-- SECTION 0: ARCHIVE STATISTICS -->
+    <div class="panel-card" id="archiveStatsSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">📊 ARCHIVE STATISTICS</div>
+          <div class="panel-section-subtitle">Overview of archive downloads, entries, category distribution, and recent activity.</div>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="stats-kpi-grid">
+          <div class="stat-kpi-card">
+            <div class="stat-kpi-label">Total Downloads</div>
+            <div class="stat-kpi-value accent-blue" id="statTotalDownloads">--</div>
+            <div class="stat-kpi-sub">Recorded downloads across all archive entries</div>
+          </div>
+          <div class="stat-kpi-card">
+            <div class="stat-kpi-label">Total Archive Entries</div>
+            <div class="stat-kpi-value accent-orange" id="statTotalEntries">--</div>
+            <div class="stat-kpi-sub">Downloadable files in central archive database</div>
+          </div>
+        </div>
+
+        <div class="stat-subpanel">
+          <div class="stat-subpanel-title">Category Distribution</div>
+          <div class="dist-list" id="statCategoryDistribution">
+            <div style="color:var(--text-muted);font-size:0.84rem;">Loading distribution...</div>
+          </div>
+        </div>
+
+        <div class="stat-subpanel">
+          <div class="stat-subpanel-title">Recently Added Archive Entries</div>
+          <div class="recent-list" id="statRecentlyAdded">
+            <div style="color:var(--text-muted);font-size:0.84rem;">Loading recent entries...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: CATEGORY MANAGEMENT -->
+    <div class="panel-card" id="categoryManagerSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">🗂️ CATEGORY MANAGEMENT</div>
+          <div class="panel-section-subtitle">Create, edit and manage archive categories.</div>
+        </div>
+        <button type="button" class="btn-primary" id="toggleAddCategoryBtn">+ Add New Category</button>
+      </div>
+
+      <div class="panel-body">
+        <form class="archive-form" id="addCategoryForm" style="display: none;">
+          <div class="form-grid-3">
+            <div class="form-field">
+              <label for="newCatName">Category Name</label>
+              <input type="text" id="newCatName" class="form-control" placeholder="e.g. Black Mesa" required />
+            </div>
+            <div class="form-field">
+              <label for="newCatIcon">Category Icon</label>
+              <input type="text" id="newCatIcon" class="form-control" placeholder="e.g. 🔬" required />
+            </div>
+            <div class="form-field">
+              <label for="newCatId">Category Identifier</label>
+              <input type="text" id="newCatId" class="form-control" placeholder="e.g. black-mesa" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <div class="feedback-msg" id="categoryFormFeedback" role="status" aria-live="polite"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" id="cancelAddCategoryBtn">Cancel</button>
+              <button type="submit" class="btn-primary" id="createCategoryBtn">Create Category</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="feedback-msg" id="categoryTableFeedback" role="status" aria-live="polite"></div>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Icon</th>
+                <th>Category Name</th>
+                <th>Category Identifier</th>
+                <th>Entries</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminCategoriesTableBody">
+              <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Loading categories...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: ARCHIVE CONTENT MANAGER -->
+    <div class="panel-card" id="archiveManagerSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">📦 ARCHIVE CONTENT MANAGER</div>
+          <div class="panel-section-subtitle">Manage downloadable archive entries and drag rows to reorder.</div>
+        </div>
+        <div class="count-chip total-chip" id="archiveDirectoryTotalChip">
+          Archive Directory: <strong id="adminArchiveTotal">--</strong> files
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <form class="archive-form" id="addArchiveForm">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="archiveCategorySelect">Archive Category</label>
+              <select id="archiveCategorySelect" class="form-control" required></select>
+            </div>
+            <div class="form-field">
+              <label for="archiveTitleInput">Archive Title</label>
+              <input
+                type="text"
+                id="archiveTitleInput"
+                class="form-control"
+                placeholder="Enter game or resource title..."
+                required
+              />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="archiveDownloadUrl">Download Link</label>
+            <input
+              type="url"
+              id="archiveDownloadUrl"
+              class="form-control"
+              placeholder="Paste download URL here..."
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="archiveDossierInput">ℹ Dossier</label>
+            <textarea
+              id="archiveDossierInput"
+              class="form-control"
+              placeholder="Enter the archive description here..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="form-actions">
+            <div class="feedback-msg" id="archiveFormFeedback" role="status" aria-live="polite"></div>
+            <button type="submit" class="btn-primary" id="addArchiveBtn">+ Add Archive Entry</button>
+          </div>
+        </form>
+
+        <div class="counts-strip" id="adminCategoryCounts"></div>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Archive Title</th>
+                <th>Category</th>
+                <th>Download link</th>
+                <th>Dossier description</th>
+                <th>Date added</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminArchiveTableBody">
+              <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">Loading archive entries...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 4: WINTER EFFECTS MANAGEMENT -->
+    <div class="panel-card">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">❄️ Winter Effects Management</div>
+          <div class="panel-section-subtitle">Control snowfall animation, snow accumulation, and public visitor toggle.</div>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title-row">
+              <span class="setting-name">Snowing constantly</span>
+              <span class="status-badge" id="statusSnowfall">--</span>
+            </div>
+            <p class="setting-desc">
+              Enable or disable the animated snowfall effect across the entire website. Applies globally to all visitors.
+            </p>
+          </div>
+          <label class="toggle-switch" aria-label="Snowing constantly">
+            <input type="checkbox" id="toggleSnowfall" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title-row">
+              <span class="setting-name">Snow accumulation</span>
+              <span class="status-badge" id="statusAccumulation">--</span>
+            </div>
+            <p class="setting-desc">
+              Enable or disable all accumulated snow decorations on the search bar, buttons, navigation menus, section headers and content panels.
+            </p>
+          </div>
+          <label class="toggle-switch" aria-label="Snow accumulation">
+            <input type="checkbox" id="toggleAccumulation" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title-row">
+              <span class="setting-name">Allow visitors to control snowfall</span>
+              <span class="status-badge" id="statusPublicToggle">--</span>
+            </div>
+            <p class="setting-desc">
+              Control whether ordinary website visitors can use the public Hóesés Ki/Be control. When OFF, the public toggle is hidden and snowfall remains controlled by the administrator.
+            </p>
+          </div>
+          <label class="toggle-switch" aria-label="Allow visitors to control snowfall">
+            <input type="checkbox" id="togglePublic" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <div class="feedback-msg" id="saveFeedback" role="status" aria-live="polite"></div>
+        <button type="button" class="btn-primary" id="saveBtn">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Archive Entry Modal -->
+  <div class="modal-backdrop" id="editArchiveModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Edit Archive Entry</h3>
+        <button type="button" class="modal-close" id="closeEditModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="editArchiveForm">
+        <div class="modal-body">
+          <input type="hidden" id="editEntryId" />
+          <div class="form-field">
+            <label for="editCategorySelect">Archive Category</label>
+            <select id="editCategorySelect" class="form-control" required></select>
+          </div>
+          <div class="form-field">
+            <label for="editArchiveTitle">Archive Title</label>
+            <input type="text" id="editArchiveTitle" class="form-control" placeholder="Enter game or resource title..." required />
+          </div>
+          <div class="form-field">
+            <label for="editDownloadUrl">Download Link</label>
+            <input type="url" id="editDownloadUrl" class="form-control" placeholder="Paste download URL here..." required />
+          </div>
+          <div class="form-field">
+            <label for="editDossierInput">ℹ Dossier</label>
+            <textarea id="editDossierInput" class="form-control" placeholder="Enter the archive description here..." required></textarea>
+          </div>
+          <div class="feedback-msg" id="editFormFeedback" role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveEditBtn">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Category Modal -->
+  <div class="modal-backdrop" id="editCategoryModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Edit Category</h3>
+        <button type="button" class="modal-close" id="closeEditCatModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="editCategoryForm">
+        <div class="modal-body">
+          <input type="hidden" id="editCatOriginalId" />
+          <div class="form-field">
+            <label for="editCatName">Category Name</label>
+            <input type="text" id="editCatName" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editCatIcon">Category Icon</label>
+            <input type="text" id="editCatIcon" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editCatId">Category Identifier</label>
+            <input type="text" id="editCatId" class="form-control" required />
+          </div>
+          <div class="feedback-msg" id="editCatFeedback" role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelEditCatBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveEditCatBtn">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Category Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteCategoryModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Delete Category</h3>
+        <button type="button" class="modal-close" id="closeDeleteCatModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="deleteCatId" />
+        <p id="deleteCatSummary" style="font-size:0.9rem;color:var(--text-primary);line-height:1.5;"></p>
+
+        <div id="deleteCatOptionsWrap" style="display:none;flex-direction:column;gap:12px;">
+          <div class="delete-option-box">
+            <label class="delete-option-label">
+              <input type="radio" name="deleteCatMode" value="move" checked />
+              Option A – Move entries to another category
+            </label>
+            <div class="delete-option-hint">
+              Reassign all downloadable entries in this category to:
+            </div>
+            <select id="moveTargetCategorySelect" class="form-control" style="margin-top:4px;"></select>
+          </div>
+
+          <div class="delete-option-box">
+            <label class="delete-option-label">
+              <input type="radio" name="deleteCatMode" value="delete_entries" />
+              Option B – Delete category and its archive entries
+            </label>
+            <div class="delete-option-hint">
+              Removes the category and its archive references from the database. External download files are never deleted.
+            </div>
+          </div>
+        </div>
+
+        <div class="feedback-msg" id="deleteCatFeedback" role="status" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="cancelDeleteCatBtn">Cancel</button>
+        <button type="button" class="btn-danger" id="confirmDeleteCatBtn">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Statistics Elements
+      const statTotalDownloads = document.getElementById('statTotalDownloads');
+      const statTotalEntries = document.getElementById('statTotalEntries');
+      const statCategoryDistribution = document.getElementById('statCategoryDistribution');
+      const statRecentlyAdded = document.getElementById('statRecentlyAdded');
+
+      // Winter Effects Management
+      const toggleSnowfall = document.getElementById('toggleSnowfall');
+      const toggleAccumulation = document.getElementById('toggleAccumulation');
+      const togglePublic = document.getElementById('togglePublic');
+      const statusSnowfall = document.getElementById('statusSnowfall');
+      const statusAccumulation = document.getElementById('statusAccumulation');
+      const statusPublicToggle = document.getElementById('statusPublicToggle');
+      const saveBtn = document.getElementById('saveBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const saveFeedback = document.getElementById('saveFeedback');
+
+      function updateBadge(badgeEl, isOn) {
+        badgeEl.textContent = isOn ? 'ON' : 'OFF';
+        badgeEl.className = 'status-badge ' + (isOn ? 'on' : 'off');
+      }
+
+      function syncBadges() {
+        updateBadge(statusSnowfall, toggleSnowfall.checked);
+        updateBadge(statusAccumulation, toggleAccumulation.checked);
+        updateBadge(statusPublicToggle, togglePublic.checked);
+      }
+
+      function setFeedback(el, msg, type) {
+        el.textContent = msg;
+        el.className = 'feedback-msg ' + (type || '');
+      }
+
+      [toggleSnowfall, toggleAccumulation, togglePublic].forEach((input) => {
+        input.addEventListener('change', () => {
+          syncBadges();
+          setFeedback(saveFeedback, 'Unsaved changes.', '');
+        });
+      });
+
+      async function loadSettings() {
+        saveBtn.disabled = true;
+        setFeedback(saveFeedback, 'Loading current settings...', '');
+        try {
+          const res = await fetch('/api/admin/settings', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed to load settings');
+          const data = await res.json();
+          toggleSnowfall.checked = Boolean(data.snowfallEnabled);
+          toggleAccumulation.checked = Boolean(data.snowAccumulationEnabled);
+          togglePublic.checked = Boolean(data.publicSnowToggleEnabled);
+          syncBadges();
+          setFeedback(saveFeedback, '', '');
+        } catch (err) {
+          setFeedback(saveFeedback, 'Could not load settings from server.', 'error');
+        } finally {
+          saveBtn.disabled = false;
+        }
+      }
+
+      saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+        setFeedback(saveFeedback, 'Saving changes...', '');
+        try {
+          const res = await fetch('/api/admin/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              snowfallEnabled: toggleSnowfall.checked,
+              snowAccumulationEnabled: toggleAccumulation.checked,
+              publicSnowToggleEnabled: togglePublic.checked
+            })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save settings');
+          setFeedback(saveFeedback, '✓ Settings saved and applied globally.', 'success');
+        } catch (err) {
+          setFeedback(saveFeedback, err.message || 'Error saving settings.', 'error');
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save Changes';
+        }
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        logoutBtn.disabled = true;
+        try {
+          await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
+        } finally {
+          window.location.replace('/admin');
+        }
+      });
+
+      // Archive & Category State
+      const addArchiveForm = document.getElementById('addArchiveForm');
+      const archiveCategorySelect = document.getElementById('archiveCategorySelect');
+      const archiveTitleInput = document.getElementById('archiveTitleInput');
+      const archiveDownloadUrl = document.getElementById('archiveDownloadUrl');
+      const archiveDossierInput = document.getElementById('archiveDossierInput');
+      const addArchiveBtn = document.getElementById('addArchiveBtn');
+      const archiveFormFeedback = document.getElementById('archiveFormFeedback');
+      const adminArchiveTotal = document.getElementById('adminArchiveTotal');
+      const adminCategoryCounts = document.getElementById('adminCategoryCounts');
+      const adminArchiveTableBody = document.getElementById('adminArchiveTableBody');
+      const adminCategoriesTableBody = document.getElementById('adminCategoriesTableBody');
+
+      const editModal = document.getElementById('editArchiveModal');
+      const editArchiveForm = document.getElementById('editArchiveForm');
+      const editEntryId = document.getElementById('editEntryId');
+      const editCategorySelect = document.getElementById('editCategorySelect');
+      const editArchiveTitle = document.getElementById('editArchiveTitle');
+      const editDownloadUrl = document.getElementById('editDownloadUrl');
+      const editDossierInput = document.getElementById('editDossierInput');
+      const editFormFeedback = document.getElementById('editFormFeedback');
+      const saveEditBtn = document.getElementById('saveEditBtn');
+
+      const toggleAddCategoryBtn = document.getElementById('toggleAddCategoryBtn');
+      const addCategoryForm = document.getElementById('addCategoryForm');
+      const cancelAddCategoryBtn = document.getElementById('cancelAddCategoryBtn');
+      const newCatName = document.getElementById('newCatName');
+      const newCatIcon = document.getElementById('newCatIcon');
+      const newCatId = document.getElementById('newCatId');
+      const createCategoryBtn = document.getElementById('createCategoryBtn');
+      const categoryFormFeedback = document.getElementById('categoryFormFeedback');
+      const categoryTableFeedback = document.getElementById('categoryTableFeedback');
+
+      const editCatModal = document.getElementById('editCategoryModal');
+      const editCategoryForm = document.getElementById('editCategoryForm');
+      const editCatOriginalId = document.getElementById('editCatOriginalId');
+      const editCatName = document.getElementById('editCatName');
+      const editCatIcon = document.getElementById('editCatIcon');
+      const editCatId = document.getElementById('editCatId');
+      const editCatFeedback = document.getElementById('editCatFeedback');
+      const saveEditCatBtn = document.getElementById('saveEditCatBtn');
+
+      const deleteCatModal = document.getElementById('deleteCategoryModal');
+      const deleteCatIdInput = document.getElementById('deleteCatId');
+      const deleteCatSummary = document.getElementById('deleteCatSummary');
+      const deleteCatOptionsWrap = document.getElementById('deleteCatOptionsWrap');
+      const moveTargetCategorySelect = document.getElementById('moveTargetCategorySelect');
+      const deleteCatFeedback = document.getElementById('deleteCatFeedback');
+      const confirmDeleteCatBtn = document.getElementById('confirmDeleteCatBtn');
+
+      let currentArchiveItems = [];
+      let currentCategories = [];
+      let currentCounts = { total: 0, categories: {} };
+      let catIdManuallyEdited = false;
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function slugifyId(name) {
+        return String(name || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48);
+      }
+
+      function isValidHttpUrl(val) {
+        try {
+          const u = new URL(val);
+          return u.protocol === 'http:' || u.protocol === 'https:';
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function formatDateAdded(ts) {
+        if (!ts) return 'Migrated';
+        const d = new Date(ts);
+        return isNaN(d.getTime()) ? 'Migrated' : d.toISOString().slice(0, 10);
+      }
+
+      function getCatLabel(catId) {
+        const found = currentCategories.find((c) => c.id === catId);
+        return found ? `${found.icon || '📁'} ${found.name}` : catId;
+      }
+
+      function openEditModalForEntry(id) {
+        const item = currentArchiveItems.find((it) => it && it.id === id);
+        if (!item) return;
+        editEntryId.value = item.id;
+        editCategorySelect.value = item.category;
+        editArchiveTitle.value = item.title || item.title_en || '';
+        editDownloadUrl.value = item.downloadUrl || '';
+        editDossierInput.value = item.info || '';
+        setFeedback(editFormFeedback, '', '');
+        editModal.classList.add('active');
+      }
+
+      async function loadStats() {
+        try {
+          const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed to load stats');
+          const data = await res.json();
+
+          statTotalDownloads.textContent = (data.totalDownloads || 0).toLocaleString();
+          statTotalEntries.textContent = String(data.totalEntries || 0);
+
+          const dist = Array.isArray(data.categoryDistribution) ? data.categoryDistribution : [];
+          const maxCount = dist.reduce((m, d) => Math.max(m, d.count || 0), 1);
+          statCategoryDistribution.innerHTML = dist.map((d) => {
+            const pct = Math.round(((d.count || 0) / maxCount) * 100);
+            return `
+              <div class="dist-row">
+                <span class="dist-label">${escapeHtml((d.icon || '📁') + ' ' + d.name)}</span>
+                <div class="dist-bar-track">
+                  <div class="dist-bar-fill" style="width:${pct}%"></div>
+                </div>
+                <span class="dist-count">${d.count || 0}</span>
+              </div>
+            `;
+          }).join('');
+
+          const recent = Array.isArray(data.recentlyAdded) ? data.recentlyAdded : [];
+          if (!recent.length) {
+            statRecentlyAdded.innerHTML = '<div style="color:var(--text-muted);font-size:0.84rem;">No entries yet.</div>';
+          } else {
+            statRecentlyAdded.innerHTML = recent.map((r) => `
+              <button type="button" class="recent-item" data-recent-id="${escapeHtml(r.id)}">
+                <span class="recent-item-title">${escapeHtml(r.title)}</span>
+                <span class="recent-item-meta">
+                  <span class="cat-pill">${escapeHtml(r.categoryLabel || r.category)}</span>
+                  <span class="date-cell">${escapeHtml(formatDateAdded(r.createdAt))}</span>
+                </span>
+              </button>
+            `).join('');
+          }
+        } catch (_) {}
+      }
+
+      statRecentlyAdded.addEventListener('click', (e) => {
+        const itemBtn = e.target.closest('.recent-item[data-recent-id]');
+        if (!itemBtn) return;
+        openEditModalForEntry(itemBtn.getAttribute('data-recent-id'));
+      });
+
+      function syncCategoryDropdowns() {
+        const selectable = currentCategories.filter((c) => c && c.id !== 'all');
+        const prevAddVal = archiveCategorySelect.value;
+        const prevEditVal = editCategorySelect.value;
+
+        archiveCategorySelect.innerHTML =
+          '<option value="all" disabled>🌐 Összes (All)</option>' +
+          selectable.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml((c.icon || '📁') + ' ' + c.name)}</option>`).join('');
+
+        if (selectable.some((c) => c.id === prevAddVal)) {
+          archiveCategorySelect.value = prevAddVal;
+        } else if (selectable.length) {
+          archiveCategorySelect.value = selectable[0].id;
+        }
+
+        editCategorySelect.innerHTML = selectable
+          .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml((c.icon || '📁') + ' ' + c.name)}</option>`)
+          .join('');
+        if (selectable.some((c) => c.id === prevEditVal)) {
+          editCategorySelect.value = prevEditVal;
+        }
+      }
+
+      function renderCounts(counts) {
+        currentCounts = counts || { total: currentArchiveItems.length, categories: {} };
+        const total = typeof currentCounts.total === 'number' ? currentCounts.total : currentArchiveItems.length;
+        const cats = currentCounts.categories || {};
+        adminArchiveTotal.textContent = String(total);
+
+        adminCategoryCounts.innerHTML = currentCategories.map((c) => {
+          const val = c.id === 'all' ? total : (cats[c.id] || 0);
+          return `<span class="count-chip">${escapeHtml((c.icon || '📁') + ' ' + c.name)}: <strong>${val}</strong></span>`;
+        }).join('');
+      }
+
+      function renderCategoriesTable() {
+        const total = typeof currentCounts.total === 'number' ? currentCounts.total : currentArchiveItems.length;
+        const catsMap = currentCounts.categories || {};
+
+        adminCategoriesTableBody.innerHTML = currentCategories.map((cat) => {
+          const isSystem = cat.id === 'all' || cat.system;
+          const count = isSystem ? total : (catsMap[cat.id] || 0);
+          const safeId = escapeHtml(cat.id);
+          const actionsHtml = isSystem
+            ? '<span class="system-badge">System Protected</span>'
+            : `<div class="action-btns">
+                 <button type="button" class="btn-sm btn-edit" data-cat-action="edit" data-cat-id="${safeId}">Edit</button>
+                 <button type="button" class="btn-sm btn-delete" data-cat-action="delete" data-cat-id="${safeId}">Delete</button>
+               </div>`;
+          return `
+            <tr>
+              <td style="font-size:1.15rem;">${escapeHtml(cat.icon || '📁')}</td>
+              <td><strong>${escapeHtml(cat.name)}</strong></td>
+              <td class="entry-id">${safeId}</td>
+              <td><span class="cat-pill">${count}</span></td>
+              <td>${actionsHtml}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderArchiveTable(items) {
+        if (!items.length) {
+          adminArchiveTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No archive entries found.</td></tr>';
+          return;
+        }
+        adminArchiveTableBody.innerHTML = items.map((item, idx) => {
+          const safeId = escapeHtml(item.id || '');
+          const safeTitle = escapeHtml(item.title || item.title_en || '');
+          const safeCat = escapeHtml(getCatLabel(item.category || ''));
+          const safeUrl = escapeHtml(item.downloadUrl || '');
+          const safeInfo = escapeHtml(item.info || '');
+          const dateStr = formatDateAdded(item.createdAt);
+          return `
+            <tr data-entry-id="${safeId}" draggable="true">
+              <td class="order-cell">
+                <div class="order-controls">
+                  <span class="drag-handle" title="Drag to reorder" aria-label="Drag handle">⋮⋮</span>
+                  <button type="button" class="move-btn" data-move="up" data-id="${safeId}" title="Move Up" aria-label="Move Up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="move-btn" data-move="down" data-id="${safeId}" title="Move Down" aria-label="Move Down" ${idx === items.length - 1 ? 'disabled' : ''}>↓</button>
+                </div>
+              </td>
+              <td class="title-cell">${safeTitle}</td>
+              <td><span class="cat-pill">${safeCat}</span></td>
+              <td class="url-cell"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a></td>
+              <td><div class="dossier-cell">${safeInfo}</div></td>
+              <td class="date-cell">${escapeHtml(dateStr)}</td>
+              <td>
+                <div class="action-btns">
+                  <button type="button" class="btn-sm btn-edit" data-action="edit" data-id="${safeId}">Edit</button>
+                  <button type="button" class="btn-sm btn-delete" data-action="delete" data-id="${safeId}">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function syncAllViews(data) {
+        if (data.categories) currentCategories = data.categories;
+        if (data.items) currentArchiveItems = data.items;
+        syncCategoryDropdowns();
+        renderCounts(data.counts);
+        renderCategoriesTable();
+        renderArchiveTable(currentArchiveItems);
+      }
+
+      async function loadArchiveAndCategories() {
+        try {
+          const res = await fetch('/api/admin/archive', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed to load archive');
+          const data = await res.json();
+          syncAllViews(data);
+        } catch (err) {
+          adminArchiveTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load archive entries.</td></tr>';
+        }
+      }
+
+      async function persistNewOrder(orderedItems) {
+        currentArchiveItems = orderedItems;
+        renderArchiveTable(currentArchiveItems);
+        const orderedIds = orderedItems.map((it) => it.id);
+        try {
+          const res = await fetch('/api/admin/archive/reorder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ orderedIds })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save order');
+          syncAllViews(data);
+          setFeedback(archiveFormFeedback, '✓ Archive order updated.', 'success');
+        } catch (err) {
+          setFeedback(archiveFormFeedback, err.message || 'Failed to persist order.', 'error');
+        }
+      }
+
+      // Drag-and-Drop & Move Up/Down Ordering
+      let draggedRowId = null;
+
+      function clearDragClasses() {
+        adminArchiveTableBody.querySelectorAll('tr').forEach((r) => {
+          r.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+        });
+      }
+
+      function reorderByIds(sourceId, targetId, insertAfter) {
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        const fromIdx = currentArchiveItems.findIndex((it) => it && it.id === sourceId);
+        const toIdx = currentArchiveItems.findIndex((it) => it && it.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+
+        const next = [...currentArchiveItems];
+        const [moved] = next.splice(fromIdx, 1);
+        let insertIdx = next.findIndex((it) => it && it.id === targetId);
+        if (insertAfter) insertIdx += 1;
+        next.splice(insertIdx, 0, moved);
+        persistNewOrder(next);
+      }
+
+      adminArchiveTableBody.addEventListener('dragstart', (e) => {
+        if (e.target.closest('button, a, input, select, textarea')) {
+          e.preventDefault();
+          return;
+        }
+        const row = e.target.closest('tr[data-entry-id]');
+        if (!row) return;
+        draggedRowId = row.getAttribute('data-entry-id');
+        row.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', draggedRowId);
+        }
+      });
+
+      adminArchiveTableBody.addEventListener('dragover', (e) => {
+        if (!draggedRowId) return;
+        e.preventDefault();
+        const targetRow = e.target.closest('tr[data-entry-id]');
+        adminArchiveTableBody.querySelectorAll('tr').forEach((r) => {
+          r.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+        if (!targetRow || targetRow.getAttribute('data-entry-id') === draggedRowId) return;
+        const rect = targetRow.getBoundingClientRect();
+        const isAfter = e.clientY > rect.top + rect.height / 2;
+        targetRow.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+      });
+
+      adminArchiveTableBody.addEventListener('drop', (e) => {
+        if (!draggedRowId) return;
+        e.preventDefault();
+        const targetRow = e.target.closest('tr[data-entry-id]');
+        const targetId = targetRow ? targetRow.getAttribute('data-entry-id') : null;
+        const isAfter = targetRow ? targetRow.classList.contains('drag-over-bottom') : false;
+        const src = draggedRowId;
+        draggedRowId = null;
+        clearDragClasses();
+        if (targetId && src !== targetId) {
+          reorderByIds(src, targetId, isAfter);
+        }
+      });
+
+      adminArchiveTableBody.addEventListener('dragend', () => {
+        draggedRowId = null;
+        clearDragClasses();
+      });
+
+      // Touch Drag-and-Drop Support on Drag Handle
+      let touchDragId = null;
+      let touchTargetId = null;
+      let touchInsertAfter = false;
+
+      adminArchiveTableBody.addEventListener('touchstart', (e) => {
+        const handle = e.target.closest('.drag-handle');
+        if (!handle) return;
+        const row = handle.closest('tr[data-entry-id]');
+        if (!row) return;
+        touchDragId = row.getAttribute('data-entry-id');
+        row.classList.add('dragging');
+      }, { passive: true });
+
+      adminArchiveTableBody.addEventListener('touchmove', (e) => {
+        if (!touchDragId || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const targetRow = el ? el.closest('#adminArchiveTableBody tr[data-entry-id]') : null;
+        adminArchiveTableBody.querySelectorAll('tr').forEach((r) => {
+          r.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+        if (targetRow && targetRow.getAttribute('data-entry-id') !== touchDragId) {
+          const rect = targetRow.getBoundingClientRect();
+          touchInsertAfter = t.clientY > rect.top + rect.height / 2;
+          touchTargetId = targetRow.getAttribute('data-entry-id');
+          targetRow.classList.add(touchInsertAfter ? 'drag-over-bottom' : 'drag-over-top');
+        } else {
+          touchTargetId = null;
+        }
+      }, { passive: false });
+
+      adminArchiveTableBody.addEventListener('touchend', () => {
+        if (!touchDragId) return;
+        const src = touchDragId;
+        const tgt = touchTargetId;
+        const after = touchInsertAfter;
+        touchDragId = null;
+        touchTargetId = null;
+        clearDragClasses();
+        if (tgt && src !== tgt) {
+          reorderByIds(src, tgt, after);
+        }
+      });
+
+      // Add Archive Entry
+      addArchiveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setFeedback(archiveFormFeedback, '', '');
+
+        const category = archiveCategorySelect.value;
+        const title = archiveTitleInput.value.trim();
+        const downloadUrl = archiveDownloadUrl.value.trim();
+        const info = archiveDossierInput.value.trim();
+
+        if (!category || category === 'all') {
+          setFeedback(archiveFormFeedback, 'Please select an actual archive category (cannot upload to Összes).', 'error');
+          return;
+        }
+        if (!title) {
+          setFeedback(archiveFormFeedback, 'Please enter an Archive Title.', 'error');
+          return;
+        }
+        if (!isValidHttpUrl(downloadUrl)) {
+          setFeedback(archiveFormFeedback, 'Please enter a valid HTTP or HTTPS download URL.', 'error');
+          return;
+        }
+        if (!info) {
+          setFeedback(archiveFormFeedback, 'Please enter the ℹ Dossier description.', 'error');
+          return;
+        }
+
+        addArchiveBtn.disabled = true;
+        addArchiveBtn.textContent = 'Adding...';
+
+        try {
+          const res = await fetch('/api/admin/archive', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ category, title, downloadUrl, info })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to add archive entry');
+
+          syncAllViews(data);
+          loadStats();
+          archiveTitleInput.value = '';
+          archiveDownloadUrl.value = '';
+          archiveDossierInput.value = '';
+          setFeedback(archiveFormFeedback, '✓ Archive entry added and counts updated.', 'success');
+        } catch (err) {
+          setFeedback(archiveFormFeedback, err.message || 'Error adding entry.', 'error');
+        } finally {
+          addArchiveBtn.disabled = false;
+          addArchiveBtn.textContent = '+ Add Archive Entry';
+        }
+      });
+
+      // Table Actions: Move Up/Down, Edit, Delete
+      adminArchiveTableBody.addEventListener('click', async (e) => {
+        const moveBtn = e.target.closest('button[data-move]');
+        if (moveBtn) {
+          const dir = moveBtn.getAttribute('data-move');
+          const id = moveBtn.getAttribute('data-id');
+          const idx = currentArchiveItems.findIndex((it) => it && it.id === id);
+          if (idx === -1) return;
+          const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+          if (swapIdx < 0 || swapIdx >= currentArchiveItems.length) return;
+          const next = [...currentArchiveItems];
+          const tmp = next[idx];
+          next[idx] = next[swapIdx];
+          next[swapIdx] = tmp;
+          persistNewOrder(next);
+          return;
+        }
+
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+
+        if (action === 'edit') {
+          openEditModalForEntry(id);
+        } else if (action === 'delete') {
+          const confirmed = window.confirm('Delete this archive entry from Valve Database?\n\nOnly the archive entry and reference will be removed; the external download file is not affected.');
+          if (!confirmed) return;
+
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/admin/archive?id=' + encodeURIComponent(id), {
+              method: 'DELETE',
+              credentials: 'same-origin'
+            });
+            if (res.status === 401) { window.location.replace('/admin'); return; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'Failed to delete entry');
+            syncAllViews(data);
+            loadStats();
+            setFeedback(archiveFormFeedback, '✓ Archive entry deleted and counts updated.', 'success');
+          } catch (err) {
+            setFeedback(archiveFormFeedback, err.message || 'Error deleting entry.', 'error');
+            btn.disabled = false;
+          }
+        }
+      });
+
+      function closeEditModal() { editModal.classList.remove('active'); }
+      document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+      editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
+
+      editArchiveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editEntryId.value;
+        const category = editCategorySelect.value;
+        const title = editArchiveTitle.value.trim();
+        const downloadUrl = editDownloadUrl.value.trim();
+        const info = editDossierInput.value.trim();
+
+        if (!title) {
+          setFeedback(editFormFeedback, 'Please enter an Archive Title.', 'error');
+          return;
+        }
+        if (!isValidHttpUrl(downloadUrl)) {
+          setFeedback(editFormFeedback, 'Please enter a valid HTTP or HTTPS download URL.', 'error');
+          return;
+        }
+        if (!info) {
+          setFeedback(editFormFeedback, 'Please enter a Dossier description.', 'error');
+          return;
+        }
+
+        saveEditBtn.disabled = true;
+        saveEditBtn.textContent = 'Saving...';
+        try {
+          const res = await fetch('/api/admin/archive', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id, category, title, downloadUrl, info })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update entry');
+
+          syncAllViews(data);
+          loadStats();
+          closeEditModal();
+          setFeedback(archiveFormFeedback, '✓ Archive entry updated and counts recalculated.', 'success');
+        } catch (err) {
+          setFeedback(editFormFeedback, err.message || 'Error updating entry.', 'error');
+        } finally {
+          saveEditBtn.disabled = false;
+          saveEditBtn.textContent = 'Save Entry';
+        }
+      });
+
+      // Category Management: Add New Category
+      toggleAddCategoryBtn.addEventListener('click', () => {
+        const isHidden = addCategoryForm.style.display === 'none';
+        addCategoryForm.style.display = isHidden ? 'flex' : 'none';
+        if (isHidden) {
+          catIdManuallyEdited = false;
+          newCatName.value = '';
+          newCatIcon.value = '';
+          newCatId.value = '';
+          setFeedback(categoryFormFeedback, '', '');
+          newCatName.focus();
+        }
+      });
+
+      cancelAddCategoryBtn.addEventListener('click', () => {
+        addCategoryForm.style.display = 'none';
+      });
+
+      newCatName.addEventListener('input', () => {
+        if (!catIdManuallyEdited) {
+          newCatId.value = slugifyId(newCatName.value);
+        }
+      });
+
+      newCatId.addEventListener('input', () => {
+        catIdManuallyEdited = newCatId.value.trim().length > 0;
+      });
+
+      addCategoryForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setFeedback(categoryFormFeedback, '', '');
+
+        const name = newCatName.value.trim();
+        const icon = newCatIcon.value.trim();
+        const id = newCatId.value.trim() || slugifyId(name);
+
+        if (!name || !icon || !id) {
+          setFeedback(categoryFormFeedback, 'Category Name, Icon, and Identifier are required.', 'error');
+          return;
+        }
+
+        createCategoryBtn.disabled = true;
+        createCategoryBtn.textContent = 'Creating...';
+
+        try {
+          const res = await fetch('/api/admin/categories', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ name, icon, id })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to create category');
+
+          syncAllViews(data);
+          loadStats();
+          addCategoryForm.style.display = 'none';
+          setFeedback(categoryTableFeedback, `✓ Category "${name}" created.`, 'success');
+        } catch (err) {
+          setFeedback(categoryFormFeedback, err.message || 'Error creating category.', 'error');
+        } finally {
+          createCategoryBtn.disabled = false;
+          createCategoryBtn.textContent = 'Create Category';
+        }
+      });
+
+      // Category Management: Edit & Delete
+      adminCategoriesTableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-cat-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-cat-action');
+        const id = btn.getAttribute('data-cat-id');
+        const cat = currentCategories.find((c) => c && c.id === id);
+        if (!cat || cat.id === 'all') return;
+
+        if (action === 'edit') {
+          editCatOriginalId.value = cat.id;
+          editCatName.value = cat.name;
+          editCatIcon.value = cat.icon;
+          editCatId.value = cat.id;
+          setFeedback(editCatFeedback, '', '');
+          editCatModal.classList.add('active');
+        } else if (action === 'delete') {
+          const count = currentCounts.categories && typeof currentCounts.categories[cat.id] === 'number'
+            ? currentCounts.categories[cat.id]
+            : 0;
+
+          deleteCatIdInput.value = cat.id;
+          setFeedback(deleteCatFeedback, '', '');
+
+          if (count > 0) {
+            deleteCatSummary.innerHTML = `Category <strong>${escapeHtml((cat.icon || '') + ' ' + cat.name)}</strong> currently contains <strong>${count}</strong> downloadable archive ${count === 1 ? 'entry' : 'entries'}. Choose how to handle these entries before deleting the category:`;
+            const targets = currentCategories.filter((c) => c && c.id !== 'all' && c.id !== cat.id);
+            moveTargetCategorySelect.innerHTML = targets
+              .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml((c.icon || '📁') + ' ' + c.name)}</option>`)
+              .join('');
+            deleteCatOptionsWrap.style.display = 'flex';
+            const moveRadio = deleteCatModal.querySelector('input[name="deleteCatMode"][value="move"]');
+            if (moveRadio) moveRadio.checked = true;
+          } else {
+            deleteCatSummary.innerHTML = `Are you sure you want to delete the empty category <strong>${escapeHtml((cat.icon || '') + ' ' + cat.name)}</strong>?`;
+            deleteCatOptionsWrap.style.display = 'none';
+          }
+
+          deleteCatModal.classList.add('active');
+        }
+      });
+
+      function closeEditCatModal() { editCatModal.classList.remove('active'); }
+      document.getElementById('closeEditCatModalBtn').addEventListener('click', closeEditCatModal);
+      document.getElementById('cancelEditCatBtn').addEventListener('click', closeEditCatModal);
+      editCatModal.addEventListener('click', (e) => { if (e.target === editCatModal) closeEditCatModal(); });
+
+      editCategoryForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const originalId = editCatOriginalId.value;
+        const name = editCatName.value.trim();
+        const icon = editCatIcon.value.trim();
+        const id = editCatId.value.trim();
+
+        if (!name || !icon || !id) {
+          setFeedback(editCatFeedback, 'Category Name, Icon, and Identifier are required.', 'error');
+          return;
+        }
+
+        saveEditCatBtn.disabled = true;
+        saveEditCatBtn.textContent = 'Saving...';
+        try {
+          const res = await fetch('/api/admin/categories', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ originalId, id, name, icon })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update category');
+
+          syncAllViews(data);
+          loadStats();
+          closeEditCatModal();
+          setFeedback(categoryTableFeedback, `✓ Category "${name}" updated.`, 'success');
+        } catch (err) {
+          setFeedback(editCatFeedback, err.message || 'Error updating category.', 'error');
+        } finally {
+          saveEditCatBtn.disabled = false;
+          saveEditCatBtn.textContent = 'Save Category';
+        }
+      });
+
+      function closeDeleteCatModal() { deleteCatModal.classList.remove('active'); }
+      document.getElementById('closeDeleteCatModalBtn').addEventListener('click', closeDeleteCatModal);
+      document.getElementById('cancelDeleteCatBtn').addEventListener('click', closeDeleteCatModal);
+      deleteCatModal.addEventListener('click', (e) => { if (e.target === deleteCatModal) closeDeleteCatModal(); });
+
+      confirmDeleteCatBtn.addEventListener('click', async () => {
+        const id = deleteCatIdInput.value;
+        const isNonEmpty = deleteCatOptionsWrap.style.display !== 'none';
+        const selectedModeInput = deleteCatModal.querySelector('input[name="deleteCatMode"]:checked');
+        const mode = isNonEmpty && selectedModeInput ? selectedModeInput.value : '';
+        const targetCategoryId = mode === 'move' ? moveTargetCategorySelect.value : '';
+
+        confirmDeleteCatBtn.disabled = true;
+        confirmDeleteCatBtn.textContent = 'Deleting...';
+        setFeedback(deleteCatFeedback, '', '');
+
+        try {
+          const res = await fetch('/api/admin/categories', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id, mode, targetCategoryId })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to delete category');
+
+          syncAllViews(data);
+          loadStats();
+          closeDeleteCatModal();
+          setFeedback(categoryTableFeedback, '✓ Category deleted and counts recalculated.', 'success');
+        } catch (err) {
+          setFeedback(deleteCatFeedback, err.message || 'Error deleting category.', 'error');
+        } finally {
+          confirmDeleteCatBtn.disabled = false;
+          confirmDeleteCatBtn.textContent = 'Confirm Delete';
+        }
+      });
+
+      loadStats();
+      loadSettings();
+      loadArchiveAndCategories();
+    })();
+  </script>
+</body>
+</html>
