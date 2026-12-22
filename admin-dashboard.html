@@ -769,6 +769,92 @@
       line-height: 1.4;
     }
 
+    /* Badge Colour Picker & Live Preview */
+    .badge-color-control {
+      background: #0d131b;
+      border: 1px solid #24364a;
+      border-radius: 6px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .color-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .color-picker-input {
+      width: 40px;
+      height: 36px;
+      padding: 2px;
+      border: 1px solid #2c4159;
+      border-radius: 6px;
+      background: #141f2c;
+      cursor: pointer;
+    }
+    .color-hex-input {
+      width: 150px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+    .btn-reset-color {
+      background: #141f2c;
+      border: 1px solid #25384d;
+      color: var(--text-secondary);
+      padding: 7px 11px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-reset-color:hover {
+      border-color: var(--steam-blue);
+      color: #fff;
+    }
+    .color-presets {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .color-swatch:hover {
+      transform: scale(1.12);
+      border-color: #fff;
+    }
+    .color-swatch.active {
+      border-color: #fff;
+      box-shadow: 0 0 0 2px rgba(255, 119, 0, 0.7);
+    }
+    .badge-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .badge-preview-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: rgba(102, 192, 244, 0.14);
+      color: var(--steam-blue);
+      border: 1px solid rgba(102, 192, 244, 0.3);
+    }
+
     @media (max-width: 720px) {
       .stats-kpi-grid { grid-template-columns: 1fr; }
       .dist-row { grid-template-columns: 130px 1fr 36px; gap: 8px; }
@@ -933,6 +1019,22 @@
           </div>
 
           <div class="form-field">
+            <label for="archiveBadgeColorHex">Badge Colour</label>
+            <div class="badge-color-control" id="addBadgeColorControl">
+              <div class="color-input-row">
+                <input type="color" id="archiveBadgeColorPicker" class="color-picker-input" value="#ff7700" aria-label="Pick badge colour" />
+                <input type="text" id="archiveBadgeColorHex" class="form-control color-hex-input" placeholder="Default (#hex)" maxlength="7" />
+                <button type="button" class="btn-reset-color" id="archiveBadgeResetBtn">Default</button>
+                <div class="badge-preview-row">
+                  <span>Preview:</span>
+                  <span class="badge-preview-pill" id="archiveBadgePreview">Half-Life</span>
+                </div>
+              </div>
+              <div class="color-presets" id="archiveBadgePresets"></div>
+            </div>
+          </div>
+
+          <div class="form-field">
             <label for="archiveDossierInput">ℹ Dossier</label>
             <textarea
               id="archiveDossierInput"
@@ -1059,6 +1161,21 @@
           <div class="form-field">
             <label for="editDownloadUrl">Download Link</label>
             <input type="url" id="editDownloadUrl" class="form-control" placeholder="Paste download URL here..." required />
+          </div>
+          <div class="form-field">
+            <label for="editBadgeColorHex">Badge Colour</label>
+            <div class="badge-color-control" id="editBadgeColorControl">
+              <div class="color-input-row">
+                <input type="color" id="editBadgeColorPicker" class="color-picker-input" value="#ff7700" aria-label="Pick badge colour" />
+                <input type="text" id="editBadgeColorHex" class="form-control color-hex-input" placeholder="Default (#hex)" maxlength="7" />
+                <button type="button" class="btn-reset-color" id="editBadgeResetBtn">Default</button>
+                <div class="badge-preview-row">
+                  <span>Preview:</span>
+                  <span class="badge-preview-pill" id="editBadgePreview">Half-Life</span>
+                </div>
+              </div>
+              <div class="color-presets" id="editBadgePresets"></div>
+            </div>
           </div>
           <div class="form-field">
             <label for="editDossierInput">ℹ Dossier</label>
@@ -1270,6 +1387,141 @@
       const editFormFeedback = document.getElementById('editFormFeedback');
       const saveEditBtn = document.getElementById('saveEditBtn');
 
+      const BADGE_PRESETS = [
+        { hex: '#ff7700', title: 'Half-Life Orange' },
+        { hex: '#1a9fff', title: 'Counter-Strike Blue' },
+        { hex: '#00b4d8', title: 'Portal Cyan' },
+        { hex: '#10b981', title: 'Left 4 Dead Green' },
+        { hex: '#e11d48', title: 'Dota 2 Crimson' },
+        { hex: '#eab308', title: 'Deadlock Gold' },
+        { hex: '#8b5cf6', title: 'Cancelled / Prototype Purple' },
+        { hex: '#38bdf8', title: 'Dreamcast Sky' }
+      ];
+
+      function normalizeHex(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+        if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+          return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+        }
+        return null;
+      }
+
+      function getBadgeStyleObj(hex) {
+        const clean = normalizeHex(hex);
+        if (!clean) return null;
+        const r = parseInt(clean.slice(1, 3), 16) / 255;
+        const g = parseInt(clean.slice(3, 5), 16) / 255;
+        const b = parseInt(clean.slice(5, 7), 16) / 255;
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return {
+          hex: clean,
+          color: lum > 0.56 ? '#0b0f14' : '#ffffff',
+          border: lum > 0.56 ? 'rgba(11, 15, 20, 0.28)' : 'rgba(255, 255, 255, 0.28)'
+        };
+      }
+
+      function initBadgeColorControl(cfg) {
+        const picker = document.getElementById(cfg.pickerId);
+        const hexInput = document.getElementById(cfg.hexId);
+        const resetBtn = document.getElementById(cfg.resetId);
+        const presetsWrap = document.getElementById(cfg.presetsId);
+        const previewEl = document.getElementById(cfg.previewId);
+        const catSelect = document.getElementById(cfg.categorySelectId);
+
+        presetsWrap.innerHTML = BADGE_PRESETS.map((p) =>
+          `<button type="button" class="color-swatch" data-hex="${p.hex}" title="${p.title} (${p.hex})" style="background:${p.hex};"></button>`
+        ).join('');
+
+        function updatePreview() {
+          const catName = catSelect && catSelect.options[catSelect.selectedIndex]
+            ? catSelect.options[catSelect.selectedIndex].text.replace(/^[^\w\s]+\s*/, '')
+            : 'Category';
+          previewEl.textContent = catName;
+
+          const norm = normalizeHex(hexInput.value);
+          presetsWrap.querySelectorAll('.color-swatch').forEach((sw) => {
+            sw.classList.toggle('active', Boolean(norm && sw.dataset.hex === norm));
+          });
+
+          const st = norm ? getBadgeStyleObj(norm) : null;
+          if (st) {
+            previewEl.style.background = st.hex;
+            previewEl.style.color = st.color;
+            previewEl.style.borderColor = st.border;
+          } else {
+            previewEl.style.background = '';
+            previewEl.style.color = '';
+            previewEl.style.borderColor = '';
+          }
+        }
+
+        picker.addEventListener('input', () => {
+          hexInput.value = picker.value.toLowerCase();
+          updatePreview();
+        });
+
+        hexInput.addEventListener('input', () => {
+          const norm = normalizeHex(hexInput.value);
+          if (norm) picker.value = norm;
+          updatePreview();
+        });
+
+        presetsWrap.addEventListener('click', (e) => {
+          const sw = e.target.closest('.color-swatch[data-hex]');
+          if (!sw) return;
+          const hex = sw.dataset.hex;
+          picker.value = hex;
+          hexInput.value = hex;
+          updatePreview();
+        });
+
+        resetBtn.addEventListener('click', () => {
+          hexInput.value = '';
+          updatePreview();
+        });
+
+        if (catSelect) {
+          catSelect.addEventListener('change', updatePreview);
+        }
+
+        return {
+          getValue() {
+            return normalizeHex(hexInput.value);
+          },
+          setValue(val) {
+            const norm = normalizeHex(val);
+            if (norm) {
+              hexInput.value = norm;
+              picker.value = norm;
+            } else {
+              hexInput.value = '';
+            }
+            updatePreview();
+          },
+          refreshPreview: updatePreview
+        };
+      }
+
+      const addColorCtrl = initBadgeColorControl({
+        pickerId: 'archiveBadgeColorPicker',
+        hexId: 'archiveBadgeColorHex',
+        resetId: 'archiveBadgeResetBtn',
+        presetsId: 'archiveBadgePresets',
+        previewId: 'archiveBadgePreview',
+        categorySelectId: 'archiveCategorySelect'
+      });
+
+      const editColorCtrl = initBadgeColorControl({
+        pickerId: 'editBadgeColorPicker',
+        hexId: 'editBadgeColorHex',
+        resetId: 'editBadgeResetBtn',
+        presetsId: 'editBadgePresets',
+        previewId: 'editBadgePreview',
+        categorySelectId: 'editCategorySelect'
+      });
+
       const toggleAddCategoryBtn = document.getElementById('toggleAddCategoryBtn');
       const addCategoryForm = document.getElementById('addCategoryForm');
       const cancelAddCategoryBtn = document.getElementById('cancelAddCategoryBtn');
@@ -1349,6 +1601,7 @@
         editArchiveTitle.value = item.title || item.title_en || '';
         editDownloadUrl.value = item.downloadUrl || '';
         editDossierInput.value = item.info || '';
+        editColorCtrl.setValue(item.badgeColor || '');
         setFeedback(editFormFeedback, '', '');
         editModal.classList.add('active');
       }
@@ -1422,6 +1675,8 @@
         if (selectable.some((c) => c.id === prevEditVal)) {
           editCategorySelect.value = prevEditVal;
         }
+        addColorCtrl.refreshPreview();
+        editColorCtrl.refreshPreview();
       }
 
       function renderCounts(counts) {
@@ -1471,6 +1726,10 @@
           const safeId = escapeHtml(item.id || '');
           const safeTitle = escapeHtml(item.title || item.title_en || '');
           const safeCat = escapeHtml(getCatLabel(item.category || ''));
+          const badgeSt = item.badgeColor ? getBadgeStyleObj(item.badgeColor) : null;
+          const badgeStyleAttr = badgeSt
+            ? ` style="background:${badgeSt.hex};color:${badgeSt.color};border-color:${badgeSt.border};"`
+            : '';
           const safeUrl = escapeHtml(item.downloadUrl || '');
           const safeInfo = escapeHtml(item.info || '');
           const dateStr = formatDateAdded(item.createdAt);
@@ -1484,7 +1743,7 @@
                 </div>
               </td>
               <td class="title-cell">${safeTitle}</td>
-              <td><span class="cat-pill">${safeCat}</span></td>
+              <td><span class="cat-pill"${badgeStyleAttr}>${safeCat}</span></td>
               <td class="url-cell"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a></td>
               <td><div class="dossier-cell">${safeInfo}</div></td>
               <td class="date-cell">${escapeHtml(dateStr)}</td>
@@ -1666,6 +1925,7 @@
         const title = archiveTitleInput.value.trim();
         const downloadUrl = archiveDownloadUrl.value.trim();
         const info = archiveDossierInput.value.trim();
+        const badgeColor = addColorCtrl.getValue();
 
         if (!category || category === 'all') {
           setFeedback(archiveFormFeedback, 'Please select an actual archive category (cannot upload to Összes).', 'error');
@@ -1683,6 +1943,10 @@
           setFeedback(archiveFormFeedback, 'Please enter the ℹ Dossier description.', 'error');
           return;
         }
+        if (badgeColor === null) {
+          setFeedback(archiveFormFeedback, 'Please enter a valid HEX colour (e.g. #ff7700) or click Default.', 'error');
+          return;
+        }
 
         addArchiveBtn.disabled = true;
         addArchiveBtn.textContent = 'Adding...';
@@ -1692,7 +1956,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify({ category, title, downloadUrl, info })
+            body: JSON.stringify({ category, title, downloadUrl, info, badgeColor })
           });
           if (res.status === 401) { window.location.replace('/admin'); return; }
           const data = await res.json().catch(() => ({}));
@@ -1703,6 +1967,7 @@
           archiveTitleInput.value = '';
           archiveDownloadUrl.value = '';
           archiveDossierInput.value = '';
+          addColorCtrl.setValue('');
           setFeedback(archiveFormFeedback, '✓ Archive entry added and counts updated.', 'success');
         } catch (err) {
           setFeedback(archiveFormFeedback, err.message || 'Error adding entry.', 'error');
@@ -1772,6 +2037,7 @@
         const title = editArchiveTitle.value.trim();
         const downloadUrl = editDownloadUrl.value.trim();
         const info = editDossierInput.value.trim();
+        const badgeColor = editColorCtrl.getValue();
 
         if (!title) {
           setFeedback(editFormFeedback, 'Please enter an Archive Title.', 'error');
@@ -1785,6 +2051,10 @@
           setFeedback(editFormFeedback, 'Please enter a Dossier description.', 'error');
           return;
         }
+        if (badgeColor === null) {
+          setFeedback(editFormFeedback, 'Please enter a valid HEX colour (e.g. #ff7700) or click Default.', 'error');
+          return;
+        }
 
         saveEditBtn.disabled = true;
         saveEditBtn.textContent = 'Saving...';
@@ -1793,7 +2063,7 @@
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify({ id, category, title, downloadUrl, info })
+            body: JSON.stringify({ id, category, title, downloadUrl, info, badgeColor })
           });
           if (res.status === 401) { window.location.replace('/admin'); return; }
           const data = await res.json().catch(() => ({}));

@@ -98,6 +98,16 @@ function validateHttpUrl(rawUrl) {
   }
 }
 
+function normalizeHexColor(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+    return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+  }
+  return null;
+}
+
 function deriveTitleFromDossier(info, category) {
   const firstLine = String(info || '')
     .split(/\r?\n/)
@@ -994,6 +1004,14 @@ export default {
           });
         }
 
+        const badgeColor = normalizeHexColor(body.badgeColor);
+        if (badgeColor === null) {
+          return new Response(JSON.stringify({ error: 'Please enter a valid HEX colour (e.g. #ff7700).' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
         const items = await getArchiveItems(env);
 
         // Prevent accidental duplicate submission within 10 seconds
@@ -1026,6 +1044,7 @@ export default {
           info_en: info,
           year: derivedYear,
           category,
+          ...(badgeColor ? { badgeColor } : {}),
           customEntry: true,
           createdAt: now
         };
@@ -1093,6 +1112,17 @@ export default {
           });
         }
 
+        let nextBadgeColor;
+        if (body.badgeColor !== undefined) {
+          nextBadgeColor = normalizeHexColor(body.badgeColor);
+          if (nextBadgeColor === null) {
+            return new Response(JSON.stringify({ error: 'Please enter a valid HEX colour (e.g. #ff7700).' }), {
+              status: 400,
+              headers: ADMIN_JSON_HEADERS
+            });
+          }
+        }
+
         const items = await getArchiveItems(env);
         const idx = items.findIndex((it) => it && it.id === id);
         if (idx === -1) {
@@ -1113,6 +1143,11 @@ export default {
           info_en: info,
           updatedAt: Date.now()
         };
+
+        if (nextBadgeColor !== undefined) {
+          if (nextBadgeColor) updatedItem.badgeColor = nextBadgeColor;
+          else delete updatedItem.badgeColor;
+        }
 
         if (existing.customEntry) {
           updatedItem.year = extractYearFromText(title) || existing.year || '';
