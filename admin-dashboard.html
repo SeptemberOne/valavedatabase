@@ -153,6 +153,9 @@
       padding: 7px 11px;
       font-size: 0.88rem;
       cursor: pointer;
+      flex: 1;
+      min-width: 0;
+      text-overflow: ellipsis;
     }
     .section-top-btn {
       padding: 7px 11px;
@@ -982,7 +985,7 @@
     }
 
     @media (max-width: 720px) {
-      .section-jump-bar { top: 8px; padding: 9px 12px; flex-wrap: wrap; gap: 8px; }
+      .section-jump-bar { top: 8px; padding: 9px 12px; flex-direction: column; align-items: stretch; gap: 6px; }
       .section-jump-controls { max-width: 100%; width: 100%; }
       .stats-kpi-grid { grid-template-columns: 1fr; }
       .dist-row { grid-template-columns: 130px 1fr 36px; gap: 8px; }
@@ -4356,9 +4359,13 @@
             const barHeight = sectionJumpBar ? sectionJumpBar.getBoundingClientRect().height : 56;
             const threshold = barHeight + 48;
             let activeId = adminSections[0].id;
-            for (const s of adminSections) {
-              if (s.el.getBoundingClientRect().top <= threshold) {
-                activeId = s.id;
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8) {
+              activeId = adminSections[adminSections.length - 1].id;
+            } else {
+              for (const s of adminSections) {
+                if (s.el.getBoundingClientRect().top <= threshold) {
+                  activeId = s.id;
+                }
               }
             }
             if (sectionJumpSelect.value !== activeId) {
