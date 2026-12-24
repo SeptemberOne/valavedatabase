@@ -856,6 +856,86 @@
       border: 1px solid rgba(102, 192, 244, 0.3);
     }
 
+    /* Batch Comic Upload */
+    .batch-upload-box {
+      background: var(--bg-card);
+      border: 1px solid #203042;
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .batch-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .batch-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .batch-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .batch-picker-btns {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .batch-dropzone {
+      border: 1px dashed #2e4866;
+      border-radius: 8px;
+      background: #0d131b;
+      padding: 16px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .batch-dropzone.drag-active {
+      border-color: var(--lambda-orange);
+      background: rgba(255, 119, 0, 0.08);
+      color: #fff;
+    }
+    .batch-status {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .batch-status.queued { background: rgba(100, 116, 139, 0.18); color: #cbd5e1; border: 1px solid rgba(100, 116, 139, 0.35); }
+    .batch-status.working { background: rgba(102, 192, 244, 0.16); color: var(--steam-blue); border: 1px solid rgba(102, 192, 244, 0.35); }
+    .batch-status.done { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .batch-status.duplicate { background: rgba(234, 179, 8, 0.16); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.35); }
+    .batch-status.error { background: rgba(230, 57, 70, 0.16); color: #ff8a93; border: 1px solid rgba(230, 57, 70, 0.4); }
+    .batch-mini-bar {
+      width: 100%;
+      height: 6px;
+      background: #0b1017;
+      border: 1px solid #1e2d3d;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .batch-mini-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--steam-blue), var(--lambda-orange));
+      transition: width 0.15s ease;
+    }
+
     @media (max-width: 720px) {
       .stats-kpi-grid { grid-template-columns: 1fr; }
       .dist-row { grid-template-columns: 130px 1fr 36px; gap: 8px; }
@@ -1290,6 +1370,51 @@
             <button type="submit" class="btn-primary" id="comicUploadBtn">⬆ Upload Comic</button>
           </div>
         </form>
+
+        <!-- Batch Comic Upload -->
+        <div class="batch-upload-box" id="batchComicBox">
+          <div class="batch-header-row">
+            <div>
+              <div class="batch-title">📦 Batch Upload (.cbz / .cbr)</div>
+              <div class="batch-subtitle">Select multiple comics or a folder. Titles, Valve game categories, and page-1 covers are detected automatically.</div>
+            </div>
+            <div class="batch-picker-btns">
+              <input type="file" id="batchComicFilesInput" accept=".cbz,.cbr" multiple style="display:none;" />
+              <input type="file" id="batchComicFolderInput" webkitdirectory directory multiple style="display:none;" />
+              <button type="button" class="btn-secondary" id="batchSelectFilesBtn">📄 Select Multiple Comics</button>
+              <button type="button" class="btn-secondary" id="batchSelectFolderBtn">📁 Select Folder</button>
+            </div>
+          </div>
+
+          <div class="batch-dropzone" id="batchComicDropzone">
+            Drag &amp; drop multiple <strong>.cbz</strong> or <strong>.cbr</strong> files here, or use the buttons above.
+          </div>
+
+          <div id="batchComicQueueWrap" style="display:none;flex-direction:column;gap:12px;">
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Comic Title</th>
+                    <th>Game / Category</th>
+                    <th>Progress &amp; Status</th>
+                    <th>Remove</th>
+                  </tr>
+                </thead>
+                <tbody id="batchComicQueueBody"></tbody>
+              </table>
+            </div>
+
+            <div class="form-actions">
+              <div class="feedback-msg" id="batchComicSummary" role="status" aria-live="polite"></div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="batchComicClearBtn">Clear List</button>
+                <button type="button" class="btn-primary" id="batchComicUploadAllBtn">⬆ Upload All</button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div class="feedback-msg" id="comicsTableFeedback" role="status" aria-live="polite"></div>
 
@@ -3237,6 +3362,316 @@
           saveEditComicBtn.textContent = 'Save Comic';
           editComicProgressWrap.style.display = 'none';
         }
+      });
+
+      // Batch Comic Upload
+      const batchComicFilesInput = document.getElementById('batchComicFilesInput');
+      const batchComicFolderInput = document.getElementById('batchComicFolderInput');
+      const batchSelectFilesBtn = document.getElementById('batchSelectFilesBtn');
+      const batchSelectFolderBtn = document.getElementById('batchSelectFolderBtn');
+      const batchComicDropzone = document.getElementById('batchComicDropzone');
+      const batchComicQueueWrap = document.getElementById('batchComicQueueWrap');
+      const batchComicQueueBody = document.getElementById('batchComicQueueBody');
+      const batchComicSummary = document.getElementById('batchComicSummary');
+      const batchComicClearBtn = document.getElementById('batchComicClearBtn');
+      const batchComicUploadAllBtn = document.getElementById('batchComicUploadAllBtn');
+
+      let batchQueue = [];
+      let batchUploading = false;
+
+      function deriveComicTitle(filename) {
+        return String(filename || '').replace(/\.(cbz|cbr)$/i, '').trim() || 'Untitled Comic';
+      }
+
+      function detectComicCategory(file) {
+        const hay = `${file.webkitRelativePath || ''} ${file.name || ''}`.toLowerCase();
+        if (/\b(half[-_\s]?life|hl1|hl2|black[\s_-]?mesa|opposing[\s_-]?force|blue[\s_-]?shift|alyx|gordon|lambda)\b/i.test(hay)) {
+          return 'Half-Life';
+        }
+        if (/\b(portal|aperture|glados|chell|lab[\s_-]?rat|turret)\b/i.test(hay)) {
+          return 'Portal';
+        }
+        if (/\b(team[\s_-]?fortress|tf2|tfc|saxton|heavy|medic|pyro|spy|scout|soldier|engineer|demoman|sniper)\b/i.test(hay)) {
+          return 'Team Fortress';
+        }
+        if (/\b(left[\s_-]?4[\s_-]?dead|l4d|l4d2|sacrifice)\b/i.test(hay)) {
+          return 'Left 4 Dead';
+        }
+        if (/\b(counter[-_\s]?strike|csgo|cs2|cs1\.?6|condition[\s_-]?zero)\b/i.test(hay)) {
+          return 'Counter-Strike';
+        }
+        if (/\b(dota[\s_-]?2?|dragon[\s_-]?knight)\b/i.test(hay)) {
+          return 'Dota 2';
+        }
+        if (/\bdeadlock\b/i.test(hay)) {
+          return 'Deadlock';
+        }
+        return 'Valve';
+      }
+
+      function isDuplicateInLibrary(title, category, file) {
+        const normTitle = String(title || '').trim().toLowerCase();
+        const normCat = String(category || 'Valve').trim().toLowerCase();
+        const normFile = String(file.name || '').trim().toLowerCase();
+        return currentComics.some((c) => {
+          if (!c) return false;
+          const sameFile = c.filename && c.filename.toLowerCase() === normFile && c.size === file.size;
+          const sameTitleCat = c.title && c.title.toLowerCase() === normTitle && (c.category || 'Valve').toLowerCase() === normCat;
+          return sameFile || sameTitleCat;
+        });
+      }
+
+      function updateBatchSummary() {
+        if (!batchQueue.length) {
+          batchComicQueueWrap.style.display = 'none';
+          setFeedback(batchComicSummary, '', '');
+          return;
+        }
+        batchComicQueueWrap.style.display = 'flex';
+        const total = batchQueue.length;
+        const done = batchQueue.filter((q) => q.status === 'done').length;
+        const dup = batchQueue.filter((q) => q.status === 'duplicate').length;
+        const err = batchQueue.filter((q) => q.status === 'error').length;
+        const pending = batchQueue.filter((q) => q.status === 'queued' || q.status === 'working').length;
+        const msg = `Total: ${total} | Uploaded: ${done} | Duplicates: ${dup} | Failed: ${err} | Pending: ${pending}`;
+        setFeedback(batchComicSummary, msg, err > 0 ? 'error' : (done > 0 && pending === 0 ? 'success' : ''));
+        batchComicUploadAllBtn.disabled = batchUploading || pending === 0;
+        batchComicClearBtn.disabled = batchUploading;
+      }
+
+      function renderBatchQueue() {
+        if (!batchQueue.length) {
+          batchComicQueueBody.innerHTML = '';
+          updateBatchSummary();
+          return;
+        }
+        batchComicQueueBody.innerHTML = batchQueue.map((item) => {
+          const safeQid = escapeHtml(item.qid);
+          const disabledAttr = (batchUploading || item.status === 'done') ? 'disabled' : '';
+          const relInfo = item.relPath ? `<div class="entry-id">${escapeHtml(item.relPath)}</div>` : '';
+          const errHtml = item.errorMsg ? `<div style="color:#ff8a93;font-size:0.74rem;margin-top:4px;">${escapeHtml(item.errorMsg)}</div>` : '';
+          return `
+            <tr data-batch-id="${safeQid}">
+              <td>
+                <div style="font-weight:600;color:#fff;font-size:0.82rem;word-break:break-word;">${escapeHtml(item.file.name)}</div>
+                <div class="date-cell">${escapeHtml(formatComicBytes(item.file.size))}</div>
+                ${relInfo}
+              </td>
+              <td>
+                <input type="text" class="form-control batch-title-input" data-qid="${safeQid}" value="${escapeHtml(item.title)}" ${disabledAttr} style="min-width:170px;padding:7px 9px;font-size:0.83rem;" />
+              </td>
+              <td>
+                <input type="text" class="form-control batch-cat-input" list="comicCategoryPresets" data-qid="${safeQid}" value="${escapeHtml(item.category)}" ${disabledAttr} style="min-width:130px;padding:7px 9px;font-size:0.83rem;" />
+              </td>
+              <td style="min-width:160px;">
+                <span class="batch-status ${escapeHtml(item.status)}" data-batch-status="${safeQid}">${escapeHtml(item.statusText)}</span>
+                <div class="batch-mini-bar"><div class="batch-mini-fill" data-batch-fill="${safeQid}" style="width:${item.progress}%"></div></div>
+                ${errHtml}
+              </td>
+              <td>
+                <button type="button" class="btn-sm btn-delete" data-batch-remove="${safeQid}" ${batchUploading ? 'disabled' : ''} aria-label="Remove">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        updateBatchSummary();
+      }
+
+      function addFilesToBatchQueue(fileList) {
+        if (batchUploading || !fileList || !fileList.length) return;
+        const allowed = Array.from(fileList).filter((f) => /\.(cbz|cbr)$/i.test(f.name || ''));
+        if (!allowed.length) {
+          setFeedback(batchComicSummary, 'No .cbz or .cbr files found in the selection.', 'error');
+          batchComicQueueWrap.style.display = 'flex';
+          return;
+        }
+        allowed.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+        allowed.forEach((file) => {
+          const alreadyQueued = batchQueue.some((q) => q.file.name === file.name && q.file.size === file.size);
+          if (alreadyQueued) return;
+
+          const title = deriveComicTitle(file.name);
+          const category = detectComicCategory(file);
+          const isDup = isDuplicateInLibrary(title, category, file);
+          const relPath = file.webkitRelativePath && file.webkitRelativePath.includes('/')
+            ? file.webkitRelativePath.slice(0, file.webkitRelativePath.lastIndexOf('/'))
+            : '';
+
+          batchQueue.push({
+            qid: 'bq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            file,
+            relPath,
+            title,
+            category,
+            status: isDup ? 'duplicate' : 'queued',
+            statusText: isDup ? 'Duplicate (in library)' : 'Queued',
+            progress: 0,
+            errorMsg: ''
+          });
+        });
+
+        renderBatchQueue();
+      }
+
+      batchSelectFilesBtn.addEventListener('click', () => {
+        if (!batchUploading) batchComicFilesInput.click();
+      });
+      batchSelectFolderBtn.addEventListener('click', () => {
+        if (!batchUploading) batchComicFolderInput.click();
+      });
+      batchComicFilesInput.addEventListener('change', () => {
+        addFilesToBatchQueue(batchComicFilesInput.files);
+        batchComicFilesInput.value = '';
+      });
+      batchComicFolderInput.addEventListener('change', () => {
+        addFilesToBatchQueue(batchComicFolderInput.files);
+        batchComicFolderInput.value = '';
+      });
+
+      batchComicDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!batchUploading) batchComicDropzone.classList.add('drag-active');
+      });
+      batchComicDropzone.addEventListener('dragleave', () => {
+        batchComicDropzone.classList.remove('drag-active');
+      });
+      batchComicDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        batchComicDropzone.classList.remove('drag-active');
+        if (!batchUploading && e.dataTransfer && e.dataTransfer.files) {
+          addFilesToBatchQueue(e.dataTransfer.files);
+        }
+      });
+
+      batchComicQueueBody.addEventListener('input', (e) => {
+        const titleEl = e.target.closest('.batch-title-input');
+        if (titleEl) {
+          const item = batchQueue.find((q) => q.qid === titleEl.getAttribute('data-qid'));
+          if (item) {
+            item.title = titleEl.value;
+            if (item.status === 'duplicate' || item.status === 'queued') {
+              const dup = isDuplicateInLibrary(item.title, item.category, item.file);
+              item.status = dup ? 'duplicate' : 'queued';
+              item.statusText = dup ? 'Duplicate (in library)' : 'Queued';
+              const badge = batchComicQueueBody.querySelector(`[data-batch-status="${item.qid}"]`);
+              if (badge) {
+                badge.className = 'batch-status ' + item.status;
+                badge.textContent = item.statusText;
+              }
+              updateBatchSummary();
+            }
+          }
+          return;
+        }
+        const catEl = e.target.closest('.batch-cat-input');
+        if (catEl) {
+          const item = batchQueue.find((q) => q.qid === catEl.getAttribute('data-qid'));
+          if (item) item.category = catEl.value;
+        }
+      });
+
+      batchComicQueueBody.addEventListener('click', (e) => {
+        if (batchUploading) return;
+        const rmBtn = e.target.closest('button[data-batch-remove]');
+        if (!rmBtn) return;
+        const qid = rmBtn.getAttribute('data-batch-remove');
+        batchQueue = batchQueue.filter((q) => q.qid !== qid);
+        renderBatchQueue();
+      });
+
+      batchComicClearBtn.addEventListener('click', () => {
+        if (batchUploading) return;
+        batchQueue = [];
+        renderBatchQueue();
+      });
+
+      function updateBatchRowUI(item) {
+        const badge = batchComicQueueBody.querySelector(`[data-batch-status="${item.qid}"]`);
+        const fill = batchComicQueueBody.querySelector(`[data-batch-fill="${item.qid}"]`);
+        if (badge) {
+          badge.className = 'batch-status ' + item.status;
+          badge.textContent = item.statusText;
+        }
+        if (fill) {
+          fill.style.width = `${item.progress}%`;
+        }
+      }
+
+      batchComicUploadAllBtn.addEventListener('click', async () => {
+        if (batchUploading) return;
+        const pendingItems = batchQueue.filter((q) => q.status === 'queued');
+        if (!pendingItems.length) return;
+
+        batchUploading = true;
+        batchComicUploadAllBtn.textContent = 'Uploading...';
+        renderBatchQueue();
+
+        for (const item of pendingItems) {
+          const cleanTitle = (item.title || '').trim() || deriveComicTitle(item.file.name);
+          const cleanCategory = (item.category || '').trim() || 'Valve';
+
+          if (isDuplicateInLibrary(cleanTitle, cleanCategory, item.file)) {
+            item.status = 'duplicate';
+            item.statusText = 'Skipped (Duplicate)';
+            item.progress = 0;
+            updateBatchRowUI(item);
+            updateBatchSummary();
+            continue;
+          }
+
+          item.status = 'working';
+          item.statusText = 'Generating cover...';
+          item.progress = 8;
+          item.errorMsg = '';
+          updateBatchRowUI(item);
+
+          try {
+            const formData = new FormData();
+            formData.append('title', cleanTitle);
+            formData.append('category', cleanCategory);
+            formData.append('file', item.file);
+
+            const autoCover = await generateCoverBlobFromComic(item.file);
+            if (autoCover) {
+              formData.append('cover', new File([autoCover], 'cover.jpg', { type: 'image/jpeg' }));
+            }
+
+            item.statusText = 'Uploading 0%';
+            updateBatchRowUI(item);
+
+            const data = await uploadFormWithProgress('/api/admin/comics/upload', formData, (pct) => {
+              item.progress = Math.max(10, pct);
+              item.statusText = `Uploading ${pct}%`;
+              updateBatchRowUI(item);
+            });
+
+            currentComics = Array.isArray(data.comics) ? data.comics : currentComics;
+            renderComicsTable();
+
+            item.status = 'done';
+            item.statusText = '✓ Uploaded';
+            item.progress = 100;
+            updateBatchRowUI(item);
+          } catch (err) {
+            const msg = err && err.message ? err.message : 'Upload failed';
+            if (/duplicate/i.test(msg)) {
+              item.status = 'duplicate';
+              item.statusText = 'Skipped (Duplicate)';
+              item.progress = 0;
+            } else {
+              item.status = 'error';
+              item.statusText = '✕ Failed';
+              item.errorMsg = msg;
+            }
+            updateBatchRowUI(item);
+          }
+          updateBatchSummary();
+        }
+
+        batchUploading = false;
+        batchComicUploadAllBtn.textContent = '⬆ Upload All';
+        renderBatchQueue();
       });
 
       // Soundtracks Management (separate from background music)

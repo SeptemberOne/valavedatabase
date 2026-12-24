@@ -1821,6 +1821,33 @@ export default {
         ? existingComic.id
         : `comic-${now}-${Math.random().toString(36).slice(2, 8)}`;
 
+      const rawTitle = String(formData.get('title') || '').trim();
+      const rawCategory = String(formData.get('category') || '').trim();
+      const fallbackTitle = originalName.replace(/\.(cbz|cbr)$/i, '').trim() || id;
+      const finalTitle = (rawTitle || (existingComic ? existingComic.title : fallbackTitle)).slice(0, 160);
+      const finalCategory = (rawCategory || (existingComic ? existingComic.category : 'Valve')).slice(0, 64);
+
+      if (!isReplace) {
+        const normTitle = finalTitle.toLowerCase();
+        const normCat = finalCategory.toLowerCase();
+        const normFile = originalName.toLowerCase();
+        const duplicateComic = comics.find((c) => {
+          if (!c) return false;
+          const sameFile = c.filename && c.filename.toLowerCase() === normFile && c.size === archiveSize;
+          const sameTitleCat = c.title && c.title.toLowerCase() === normTitle && (c.category || 'Valve').toLowerCase() === normCat;
+          return sameFile || sameTitleCat;
+        });
+        if (duplicateComic) {
+          return new Response(JSON.stringify({
+            error: `Duplicate comic "${duplicateComic.title}" already exists in the library.`,
+            duplicate: true
+          }), {
+            status: 409,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+      }
+
       let r2Key = existingComic ? existingComic.r2Key : '';
       let fileUrl = existingComic ? existingComic.fileUrl : '';
 
@@ -1859,12 +1886,6 @@ export default {
           coverUrl = `/api/comics/cover/${encodeURIComponent(nextCoverFileKey)}`;
         }
       }
-
-      const rawTitle = String(formData.get('title') || '').trim();
-      const rawCategory = String(formData.get('category') || '').trim();
-      const fallbackTitle = originalName.replace(/\.(cbz|cbr)$/i, '').trim() || id;
-      const finalTitle = (rawTitle || (existingComic ? existingComic.title : fallbackTitle)).slice(0, 160);
-      const finalCategory = (rawCategory || (existingComic ? existingComic.category : 'Valve')).slice(0, 64);
 
       const savedComic = isReplace
         ? {
