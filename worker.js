@@ -29,6 +29,84 @@ const DEFAULT_WINTER_SETTINGS = {
   updatedAt: 0
 };
 
+const DEFAULT_MUSIC_SETTINGS = {
+  enabled: true,
+  loop: true,
+  updatedAt: 0,
+  tracks: [
+    {
+      id: 'dead-of-winter',
+      title: 'Dead of Winter',
+      filename: 'Dead of Winter.mp3',
+      source: 'static',
+      url: '/audio/Dead%20of%20Winter.mp3',
+      enabled: true,
+      protected: true,
+      createdAt: 1700000002000
+    },
+    {
+      id: 'the-holiday-spirit',
+      title: 'The Holiday Spirit',
+      filename: 'The Holiday Spirit.mp3',
+      source: 'static',
+      url: '/audio/The%20Holiday%20Spirit.mp3',
+      enabled: true,
+      protected: true,
+      createdAt: 1700000001000
+    },
+    {
+      id: 'bgm-default',
+      title: 'Existing BGM',
+      filename: 'bgm.mp3',
+      source: 'static',
+      url: '/audio/bgm.mp3',
+      enabled: false,
+      protected: true,
+      createdAt: 1700000000000
+    }
+  ]
+};
+
+async function getMusicSettings(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('music_settings');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.tracks)) {
+          return {
+            enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+            loop: typeof parsed.loop === 'boolean' ? parsed.loop : true,
+            updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+            tracks: parsed.tracks
+          };
+        }
+      }
+      await env.NEWS_KV.put('music_settings', JSON.stringify(DEFAULT_MUSIC_SETTINGS));
+      return {
+        ...DEFAULT_MUSIC_SETTINGS,
+        tracks: DEFAULT_MUSIC_SETTINGS.tracks.map((t) => ({ ...t }))
+      };
+    } catch (_) {}
+  }
+  return {
+    ...DEFAULT_MUSIC_SETTINGS,
+    tracks: DEFAULT_MUSIC_SETTINGS.tracks.map((t) => ({ ...t }))
+  };
+}
+
+function buildPublicMusicPayload(settings) {
+  const tracks = Array.isArray(settings.tracks) ? settings.tracks : [];
+  const playlist = tracks.filter((t) => t && t.enabled);
+  return {
+    enabled: Boolean(settings.enabled),
+    loop: Boolean(settings.loop),
+    updatedAt: settings.updatedAt || 0,
+    tracks,
+    playlist
+  };
+}
+
 const PROTECTED_SYSTEM_CATEGORY = {
   id: 'all',
   name: 'Összes',
@@ -736,6 +814,324 @@ export default {
       return new Response(JSON.stringify({ error: 'Method not allowed' }), {
         status: 405,
         headers: JSON_HEADERS
+      });
+    }
+
+    // 6.5b PUBLIC MUSIC SETTINGS & R2 STREAMING (/api/music, /api/music/file/*)
+    if (pathname === '/api/music') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method === 'GET') {
+        const settings = await getMusicSettings(env);
+        return new Response(JSON.stringify(buildPublicMusicPayload(settings)), {
+          status: 200,
+          headers: JSON_HEADERS
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    if (pathname.startsWith('/api/music/file/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Music storage unavailable', { status: 503 });
+      }
+      const rawKey = decodeURIComponent(url.pathname.slice('/api/music/file/'.length));
+      if (!/^[a-zA-Z0-9._-]+$/.test(rawKey) || rawKey.includes('..')) {
+        return new Response('Invalid file key', { status: 400 });
+      }
+      const r2Key = `tracks/${rawKey}`;
+      const rangeHeader = request.headers.get('range');
+      let object;
+      try {
+        if (rangeHeader) {
+          object = await env.MUSIC_BUCKET.get(r2Key, { range: request.headers });
+        } else {
+          object = await env.MUSIC_BUCKET.get(r2Key);
+        }
+      } catch (_) {
+        object = await env.MUSIC_BUCKET.get(r2Key);
+      }
+      if (!object) {
+        return new Response('Audio file not found', { status: 404 });
+      }
+      const headers = new Headers();
+      object.writeHttpMetadata(headers);
+      if (!headers.get('content-type')) headers.set('content-type', 'audio/mpeg');
+      headers.set('etag', object.httpEtag);
+      headers.set('accept-ranges', 'bytes');
+      headers.set('cache-control', 'public, max-age=86400');
+      headers.set('access-control-allow-origin', '*');
+
+      if (object.range && rangeHeader) {
+        const offset = object.range.offset ?? 0;
+        const length = object.range.length ?? object.size;
+        const end = offset + length - 1;
+        headers.set('content-range', `bytes ${offset}-${end}/${object.size}`);
+        headers.set('content-length', String(length));
+        return new Response(request.method === 'HEAD' ? null : object.body, {
+          status: 206,
+          headers
+        });
+      }
+      headers.set('content-length', String(object.size));
+      return new Response(request.method === 'HEAD' ? null : object.body, {
+        status: 200,
+        headers
+      });
+    }
+
+    // 6.5c ADMIN MUSIC MANAGEMENT API (/api/admin/music, /api/admin/music/upload)
+    if (pathname === '/api/admin/music') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const settings = await getMusicSettings(env);
+        return new Response(JSON.stringify(buildPublicMusicPayload(settings)), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const current = await getMusicSettings(env);
+        const nextEnabled = typeof body.enabled === 'boolean' ? body.enabled : current.enabled;
+        const nextLoop = typeof body.loop === 'boolean' ? body.loop : current.loop;
+
+        let nextTracks = current.tracks.map((t) => ({ ...t }));
+        if (Array.isArray(body.tracks)) {
+          const enabledMap = new Map();
+          const orderList = [];
+          body.tracks.forEach((entry) => {
+            if (entry && typeof entry.id === 'string') {
+              enabledMap.set(entry.id, Boolean(entry.enabled));
+              orderList.push(entry.id);
+            }
+          });
+          const byId = new Map(nextTracks.map((t) => [t.id, t]));
+          const reordered = [];
+          const seen = new Set();
+          orderList.forEach((id) => {
+            if (byId.has(id) && !seen.has(id)) {
+              seen.add(id);
+              const t = byId.get(id);
+              if (enabledMap.has(id)) t.enabled = enabledMap.get(id);
+              reordered.push(t);
+            }
+          });
+          nextTracks.forEach((t) => {
+            if (!seen.has(t.id)) {
+              if (enabledMap.has(t.id)) t.enabled = enabledMap.get(t.id);
+              reordered.push(t);
+            }
+          });
+          nextTracks = reordered;
+        }
+
+        const updated = {
+          enabled: nextEnabled,
+          loop: nextLoop,
+          updatedAt: Date.now(),
+          tracks: nextTracks
+        };
+        await env.NEWS_KV.put('music_settings', JSON.stringify(updated));
+        return new Response(JSON.stringify({
+          success: true,
+          ...buildPublicMusicPayload(updated)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        let id = (url.searchParams.get('id') || '').trim();
+        if (!id) {
+          try {
+            const body = await request.json();
+            id = body && body.id ? String(body.id).trim() : '';
+          } catch (_) {}
+        }
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Missing track id' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const current = await getMusicSettings(env);
+        const target = current.tracks.find((t) => t && t.id === id);
+        if (!target) {
+          return new Response(JSON.stringify({ error: 'Track not found' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (target.protected || target.source === 'static') {
+          return new Response(JSON.stringify({ error: 'Built-in tracks cannot be deleted. You can disable them instead.' }), {
+            status: 403,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        if (env.MUSIC_BUCKET && target.r2Key) {
+          try {
+            await env.MUSIC_BUCKET.delete(target.r2Key);
+          } catch (_) {}
+        }
+
+        const updated = {
+          ...current,
+          updatedAt: Date.now(),
+          tracks: current.tracks.filter((t) => t && t.id !== id)
+        };
+        await env.NEWS_KV.put('music_settings', JSON.stringify(updated));
+        return new Response(JSON.stringify({
+          success: true,
+          ...buildPublicMusicPayload(updated)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    if (pathname === '/api/admin/music/upload') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV || !env.MUSIC_BUCKET) {
+        return new Response(JSON.stringify({ error: 'Music storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let formData;
+      try {
+        formData = await request.formData();
+      } catch (_) {
+        return new Response(JSON.stringify({ error: 'Invalid multipart form data' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const file = formData.get('file');
+      if (!file || typeof file === 'string' || !file.name) {
+        return new Response(JSON.stringify({ error: 'Please select an MP3 file to upload.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const originalName = String(file.name).trim();
+      const isMp3 = originalName.toLowerCase().endsWith('.mp3') || file.type === 'audio/mpeg' || file.type === 'audio/mp3';
+      if (!isMp3) {
+        return new Response(JSON.stringify({ error: 'Only MP3 audio files are supported.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (file.size === 0 || file.size > 50 * 1024 * 1024) {
+        return new Response(JSON.stringify({ error: 'File size must be between 1 byte and 50 MB.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const now = Date.now();
+      const randomPart = Math.random().toString(36).slice(2, 8);
+      const id = `track-${now}-${randomPart}`;
+      const fileKey = `${id}.mp3`;
+      const r2Key = `tracks/${fileKey}`;
+
+      const rawTitle = formData.get('title');
+      const fallbackTitle = originalName.replace(/\.mp3$/i, '').trim() || id;
+      const title = (typeof rawTitle === 'string' && rawTitle.trim()) ? rawTitle.trim().slice(0, 120) : fallbackTitle;
+      const enableRaw = formData.get('enabled');
+      const enabled = enableRaw === null ? true : (enableRaw === 'true' || enableRaw === '1' || enableRaw === 'on');
+
+      const buffer = await file.arrayBuffer();
+      await env.MUSIC_BUCKET.put(r2Key, buffer, {
+        httpMetadata: { contentType: 'audio/mpeg' },
+        customMetadata: { originalName }
+      });
+
+      const newTrack = {
+        id,
+        title,
+        filename: originalName,
+        source: 'r2',
+        r2Key,
+        url: `/api/music/file/${encodeURIComponent(fileKey)}`,
+        size: file.size,
+        enabled,
+        protected: false,
+        createdAt: now
+      };
+
+      const current = await getMusicSettings(env);
+      const updated = {
+        ...current,
+        updatedAt: now,
+        tracks: [...current.tracks, newTrack]
+      };
+      await env.NEWS_KV.put('music_settings', JSON.stringify(updated));
+
+      return new Response(JSON.stringify({
+        success: true,
+        track: newTrack,
+        ...buildPublicMusicPayload(updated)
+      }), {
+        status: 201,
+        headers: ADMIN_JSON_HEADERS
       });
     }
 

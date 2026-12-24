@@ -1073,6 +1073,94 @@
       </div>
     </div>
 
+    <!-- SECTION 5: MUSIC MANAGEMENT -->
+    <div class="panel-card" id="musicManagerSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">🎵 Music Management</div>
+          <div class="panel-section-subtitle">Upload MP3 tracks, manage the background music library, and control sequential playlist playback.</div>
+        </div>
+        <div class="count-chip total-chip">
+          Enabled Playlist: <strong id="musicEnabledCount">--</strong> tracks
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title-row">
+              <span class="setting-name">Background music enabled</span>
+              <span class="status-badge" id="statusMusicEnabled">--</span>
+            </div>
+            <p class="setting-desc">
+              Enable or disable website background music globally for all visitors.
+            </p>
+          </div>
+          <label class="toggle-switch" aria-label="Background music enabled">
+            <input type="checkbox" id="toggleMusicEnabled" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title-row">
+              <span class="setting-name">Loop playlist continuously</span>
+              <span class="status-badge" id="statusMusicLoop">--</span>
+            </div>
+            <p class="setting-desc">
+              Play all enabled tracks one after another and automatically restart from the first track after the last track finishes.
+            </p>
+          </div>
+          <label class="toggle-switch" aria-label="Loop playlist continuously">
+            <input type="checkbox" id="toggleMusicLoop" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <form class="archive-form" id="musicUploadForm">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="musicTrackTitle">Track Title (optional)</label>
+              <input type="text" id="musicTrackTitle" class="form-control" placeholder="e.g. Winter Ambience" />
+            </div>
+            <div class="form-field">
+              <label for="musicFileInput">Upload MP3 File</label>
+              <input type="file" id="musicFileInput" class="form-control" accept=".mp3,audio/mpeg" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <div class="feedback-msg" id="musicUploadFeedback" role="status" aria-live="polite"></div>
+            <button type="submit" class="btn-primary" id="musicUploadBtn">⬆ Upload MP3 Track</button>
+          </div>
+        </form>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Enable</th>
+                <th>Track</th>
+                <th>Filename</th>
+                <th>Source</th>
+                <th>Preview</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminMusicTableBody">
+              <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Loading music library...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <div class="feedback-msg" id="musicSaveFeedback" role="status" aria-live="polite"></div>
+        <button type="button" class="btn-primary" id="saveMusicBtn">Save Music Settings</button>
+      </div>
+    </div>
+
     <!-- SECTION 4: WINTER EFFECTS MANAGEMENT -->
     <div class="panel-card">
       <div class="panel-stripe"></div>
@@ -2271,8 +2359,198 @@
         }
       });
 
+      // Music Management
+      const toggleMusicEnabled = document.getElementById('toggleMusicEnabled');
+      const toggleMusicLoop = document.getElementById('toggleMusicLoop');
+      const statusMusicEnabled = document.getElementById('statusMusicEnabled');
+      const statusMusicLoop = document.getElementById('statusMusicLoop');
+      const musicEnabledCount = document.getElementById('musicEnabledCount');
+      const musicUploadForm = document.getElementById('musicUploadForm');
+      const musicTrackTitle = document.getElementById('musicTrackTitle');
+      const musicFileInput = document.getElementById('musicFileInput');
+      const musicUploadBtn = document.getElementById('musicUploadBtn');
+      const musicUploadFeedback = document.getElementById('musicUploadFeedback');
+      const adminMusicTableBody = document.getElementById('adminMusicTableBody');
+      const saveMusicBtn = document.getElementById('saveMusicBtn');
+      const musicSaveFeedback = document.getElementById('musicSaveFeedback');
+
+      let currentMusicTracks = [];
+
+      function syncMusicBadges() {
+        updateBadge(statusMusicEnabled, toggleMusicEnabled.checked);
+        updateBadge(statusMusicLoop, toggleMusicLoop.checked);
+        const count = currentMusicTracks.filter((t) => t && t.enabled).length;
+        musicEnabledCount.textContent = String(count);
+      }
+
+      function renderMusicTable() {
+        if (!currentMusicTracks.length) {
+          adminMusicTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No tracks in the music library.</td></tr>';
+          syncMusicBadges();
+          return;
+        }
+        adminMusicTableBody.innerHTML = currentMusicTracks.map((t) => {
+          const safeId = escapeHtml(t.id);
+          const safeTitle = escapeHtml(t.title || t.filename || t.id);
+          const safeFile = escapeHtml(t.filename || '');
+          const safeUrl = escapeHtml(t.url || '');
+          const isStatic = Boolean(t.protected || t.source === 'static');
+          const sourceBadge = isStatic
+            ? '<span class="cat-pill">Built-in</span>'
+            : '<span class="status-badge on">Uploaded</span>';
+          const actionHtml = isStatic
+            ? '<span class="system-badge">Protected</span>'
+            : `<button type="button" class="btn-sm btn-delete" data-music-delete="${safeId}">Remove</button>`;
+          return `
+            <tr data-track-id="${safeId}">
+              <td style="text-align:center;vertical-align:middle;">
+                <input type="checkbox" data-music-toggle="${safeId}" ${t.enabled ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;accent-color:var(--lambda-orange);" aria-label="Enable ${safeTitle}" />
+              </td>
+              <td class="title-cell">${safeTitle}</td>
+              <td class="entry-id" style="max-width:220px;">${safeFile}</td>
+              <td>${sourceBadge}</td>
+              <td>
+                <audio controls preload="none" src="${safeUrl}" style="height:34px;max-width:240px;"></audio>
+              </td>
+              <td>${actionHtml}</td>
+            </tr>
+          `;
+        }).join('');
+        syncMusicBadges();
+      }
+
+      function applyMusicState(data) {
+        toggleMusicEnabled.checked = Boolean(data.enabled);
+        toggleMusicLoop.checked = Boolean(data.loop);
+        currentMusicTracks = Array.isArray(data.tracks) ? data.tracks.map((t) => ({ ...t })) : [];
+        renderMusicTable();
+      }
+
+      async function loadMusicSettings() {
+        try {
+          const res = await fetch('/api/admin/music', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed to load music settings');
+          const data = await res.json();
+          applyMusicState(data);
+          setFeedback(musicSaveFeedback, '', '');
+        } catch (err) {
+          adminMusicTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load music library.</td></tr>';
+        }
+      }
+
+      [toggleMusicEnabled, toggleMusicLoop].forEach((input) => {
+        input.addEventListener('change', () => {
+          syncMusicBadges();
+          setFeedback(musicSaveFeedback, 'Unsaved changes.', '');
+        });
+      });
+
+      adminMusicTableBody.addEventListener('change', (e) => {
+        const cb = e.target.closest('input[data-music-toggle]');
+        if (!cb) return;
+        const id = cb.getAttribute('data-music-toggle');
+        const found = currentMusicTracks.find((t) => t && t.id === id);
+        if (found) {
+          found.enabled = cb.checked;
+          syncMusicBadges();
+          setFeedback(musicSaveFeedback, 'Unsaved changes.', '');
+        }
+      });
+
+      saveMusicBtn.addEventListener('click', async () => {
+        saveMusicBtn.disabled = true;
+        saveMusicBtn.textContent = 'Saving...';
+        setFeedback(musicSaveFeedback, 'Saving music settings...', '');
+        try {
+          const res = await fetch('/api/admin/music', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              enabled: toggleMusicEnabled.checked,
+              loop: toggleMusicLoop.checked,
+              tracks: currentMusicTracks.map((t) => ({ id: t.id, enabled: Boolean(t.enabled) }))
+            })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save music settings');
+          applyMusicState(data);
+          setFeedback(musicSaveFeedback, '✓ Music settings saved and applied to the website.', 'success');
+        } catch (err) {
+          setFeedback(musicSaveFeedback, err.message || 'Error saving music settings.', 'error');
+        } finally {
+          saveMusicBtn.disabled = false;
+          saveMusicBtn.textContent = 'Save Music Settings';
+        }
+      });
+
+      musicUploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = musicFileInput.files && musicFileInput.files[0];
+        if (!file) {
+          setFeedback(musicUploadFeedback, 'Please select an MP3 file.', 'error');
+          return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        if (musicTrackTitle.value.trim()) {
+          formData.append('title', musicTrackTitle.value.trim());
+        }
+        formData.append('enabled', 'true');
+
+        musicUploadBtn.disabled = true;
+        musicUploadBtn.textContent = 'Uploading...';
+        setFeedback(musicUploadFeedback, 'Uploading MP3 track...', '');
+        try {
+          const res = await fetch('/api/admin/music/upload', {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Upload failed');
+          applyMusicState(data);
+          musicTrackTitle.value = '';
+          musicFileInput.value = '';
+          setFeedback(musicUploadFeedback, '✓ Track uploaded and added to the library.', 'success');
+        } catch (err) {
+          setFeedback(musicUploadFeedback, err.message || 'Error uploading track.', 'error');
+        } finally {
+          musicUploadBtn.disabled = false;
+          musicUploadBtn.textContent = '⬆ Upload MP3 Track';
+        }
+      });
+
+      adminMusicTableBody.addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('button[data-music-delete]');
+        if (!delBtn) return;
+        const id = delBtn.getAttribute('data-music-delete');
+        const confirmed = window.confirm('Remove this uploaded track from the music library?');
+        if (!confirmed) return;
+
+        delBtn.disabled = true;
+        try {
+          const res = await fetch('/api/admin/music?id=' + encodeURIComponent(id), {
+            method: 'DELETE',
+            credentials: 'same-origin'
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to remove track');
+          applyMusicState(data);
+          setFeedback(musicSaveFeedback, '✓ Uploaded track removed.', 'success');
+        } catch (err) {
+          setFeedback(musicSaveFeedback, err.message || 'Error removing track.', 'error');
+          delBtn.disabled = false;
+        }
+      });
+
       loadStats();
       loadSettings();
+      loadMusicSettings();
       loadArchiveAndCategories();
     })();
   </script>

@@ -2641,8 +2641,8 @@
   <!-- Snowfall Canvas (Toggleable) -->
   <canvas id="snowCanvas"></canvas>
 
-  <!-- Background Music Audio Player (Single instance, no preload, loop) -->
-  <audio id="bgMusicPlayer" preload="none" loop src="audio/bgm.mp3"></audio>
+  <!-- Background Music Audio Player (Managed playlist via /api/music) -->
+  <audio id="bgMusicPlayer" preload="none"></audio>
 
   <!-- HUD Telemetry Bar -->
   <div class="hud-ticker">
@@ -7729,48 +7729,187 @@
     }
 
     /* =========================================================================
-       7b. BACKGROUND MUSIC PLAYER (SINGLE INSTANCE, LOOP, ACCESSIBLE)
+       7b. BACKGROUND MUSIC PLAYER (MANAGED PLAYLIST, SEQUENTIAL, LOOP)
        ========================================================================= */
+    const DEFAULT_HOLIDAY_PLAYLIST = [
+      { id: 'dead-of-winter', title: 'Dead of Winter', url: '/audio/Dead%20of%20Winter.mp3' },
+      { id: 'the-holiday-spirit', title: 'The Holiday Spirit', url: '/audio/The%20Holiday%20Spirit.mp3' }
+    ];
+
+    let musicConfig = {
+      loaded: false,
+      enabled: true,
+      loop: true,
+      playlist: [...DEFAULT_HOLIDAY_PLAYLIST]
+    };
+    let musicTrackIndex = 0;
+    let musicUserPaused = false;
+    let musicAutoplayBound = false;
+
     function getAudioPlayer() {
       if (!bgAudio) {
         bgAudio = document.getElementById('bgMusicPlayer');
         if (!bgAudio) {
-          bgAudio = new Audio('audio/bgm.mp3');
+          bgAudio = new Audio();
           bgAudio.id = 'bgMusicPlayer';
           bgAudio.preload = 'none';
-          bgAudio.loop = true;
           document.body.appendChild(bgAudio);
         }
+        bgAudio.loop = false;
         bgAudio.volume = 0.5;
+        bgAudio.addEventListener('ended', () => {
+          advancePlaylistTrack(true);
+        });
         bgAudio.addEventListener('error', (e) => {
           console.warn('Background music playback error:', e);
-          setMusicState(false, false);
-          showToast(currentLang === 'en' ? '⚠️ Audio file could not be played' : '⚠️ A hangfájl lejátszása sikertelen');
+          if (musicActive && musicConfig.playlist.length > 1) {
+            advancePlaylistTrack(false);
+          } else {
+            setMusicState(false, false);
+            showToast(currentLang === 'en' ? '⚠️ Audio file could not be played' : '⚠️ A hangfájl lejátszása sikertelen');
+          }
         });
       }
       return bgAudio;
     }
 
+    function loadTrackAt(index, player) {
+      if (!musicConfig.playlist.length) return false;
+      const safeIndex = ((index % musicConfig.playlist.length) + musicConfig.playlist.length) % musicConfig.playlist.length;
+      musicTrackIndex = safeIndex;
+      const track = musicConfig.playlist[safeIndex];
+      if (!track || !track.url) return false;
+      const targetUrl = new URL(track.url, window.location.origin).href;
+      if (player.src !== targetUrl) {
+        player.src = track.url;
+        player.load();
+      }
+      return true;
+    }
+
+    function playCurrentTrack(notifyOnSuccess = false) {
+      if (!musicConfig.enabled || !musicConfig.playlist.length) {
+        setMusicState(false, false);
+        return Promise.resolve(false);
+      }
+      const player = getAudioPlayer();
+      player.volume = 0.5;
+      player.loop = false;
+      if (!loadTrackAt(musicTrackIndex, player)) {
+        setMusicState(false, false);
+        return Promise.resolve(false);
+      }
+      const playPromise = player.play();
+      if (playPromise !== undefined) {
+        return playPromise.then(() => {
+          setMusicState(true, notifyOnSuccess);
+          return true;
+        }).catch((err) => {
+          console.warn('Playback blocked or failed:', err);
+          setMusicState(false, false);
+          return false;
+        });
+      }
+      setMusicState(true, notifyOnSuccess);
+      return Promise.resolve(true);
+    }
+
+    function advancePlaylistTrack(fromEnded) {
+      if (!musicConfig.enabled || !musicConfig.playlist.length) {
+        setMusicState(false, false);
+        return;
+      }
+      const nextIndex = musicTrackIndex + 1;
+      if (nextIndex >= musicConfig.playlist.length) {
+        if (!musicConfig.loop) {
+          musicTrackIndex = 0;
+          setMusicState(false, false);
+          return;
+        }
+        musicTrackIndex = 0;
+      } else {
+        musicTrackIndex = nextIndex;
+      }
+      const player = getAudioPlayer();
+      player.currentTime = 0;
+      if (fromEnded || musicActive) {
+        loadTrackAt(musicTrackIndex, player);
+        player.play().then(() => {
+          setMusicState(true, false);
+        }).catch(() => {
+          setMusicState(false, false);
+        });
+      }
+    }
+
+    function bindAutoplayOnFirstGesture() {
+      if (musicAutoplayBound) return;
+      musicAutoplayBound = true;
+      const unlockHandler = () => {
+        document.removeEventListener('pointerdown', unlockHandler);
+        document.removeEventListener('keydown', unlockHandler);
+        if (!musicUserPaused && !musicActive && musicConfig.enabled && musicConfig.playlist.length > 0) {
+          playCurrentTrack(false);
+        }
+      };
+      document.addEventListener('pointerdown', unlockHandler, { once: true });
+      document.addEventListener('keydown', unlockHandler, { once: true });
+    }
+
+    async function initMusicSystem() {
+      try {
+        const res = await fetch('/api/music', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          const playlist = Array.isArray(data.playlist) ? data.playlist.filter((t) => t && t.url) : [];
+          musicConfig = {
+            loaded: true,
+            enabled: Boolean(data.enabled),
+            loop: Boolean(data.loop),
+            playlist
+          };
+        }
+      } catch (_) {
+        // Keep holiday playlist fallback if API is unreachable
+      }
+
+      const btn = document.getElementById('musicToggleBtn');
+      if (!musicConfig.enabled || !musicConfig.playlist.length) {
+        if (btn) btn.style.display = 'none';
+        const player = getAudioPlayer();
+        player.pause();
+        setMusicState(false, false);
+        return;
+      }
+
+      if (btn) btn.style.display = '';
+      musicTrackIndex = 0;
+      if (!musicUserPaused) {
+        const started = await playCurrentTrack(false);
+        if (!started) {
+          bindAutoplayOnFirstGesture();
+        }
+      }
+    }
+
     function toggleMusic() {
+      if (!musicConfig.enabled || !musicConfig.playlist.length) {
+        showToast(currentLang === 'en' ? '🎵 Background music is currently disabled' : '🎵 A háttérzene jelenleg ki van kapcsolva');
+        setMusicState(false, false);
+        return;
+      }
       const player = getAudioPlayer();
       if (musicActive) {
+        musicUserPaused = true;
         player.pause();
-        player.currentTime = 0;
         setMusicState(false, true);
       } else {
-        player.volume = 0.5;
-        const playPromise = player.play();
-        if (playPromise !== undefined) {
-          playPromise.then(() => {
-            setMusicState(true, true);
-          }).catch((err) => {
-            console.warn('Playback error or blocked by browser:', err);
-            setMusicState(false, false);
+        musicUserPaused = false;
+        playCurrentTrack(true).then((ok) => {
+          if (!ok) {
             showToast(currentLang === 'en' ? '⚠️ Audio playback blocked by browser' : '⚠️ A böngésző blokkolta a lejátszást');
-          });
-        } else {
-          setMusicState(true, true);
-        }
+          }
+        });
       }
     }
 
@@ -7795,6 +7934,10 @@
         showToast(musicActive ? t.musicToastOn : t.musicToastOff);
       }
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMusicSystem();
+    });
 
     /* =========================================================================
        8. UTILITIES (TOASTS, ESCAPE KEY, HELPERS)
