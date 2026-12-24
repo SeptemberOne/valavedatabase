@@ -3326,6 +3326,73 @@
     }
     .st-queue-item:hover { background: #141d28; }
     .st-queue-item.current { background: rgba(255, 119, 0, 0.14); color: #ffb36b; }
+    .st-fallback-cover {
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    .st-fallback-game {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      opacity: 0.85;
+    }
+    .st-fallback-album {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .st-album-detail-head {
+      display: flex;
+      gap: 20px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #1f2e40;
+    }
+    .st-album-detail-art {
+      width: 150px;
+      height: 150px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #2a3e54;
+      flex-shrink: 0;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+    }
+    .st-album-detail-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .st-tracklist { display: flex; flex-direction: column; gap: 6px; }
+    .st-track-row {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #131c27;
+      border: 1px solid #1f2e40;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .st-track-row:hover { background: #192534; border-color: #35506d; }
+    .st-track-row.playing { background: rgba(255, 119, 0, 0.14); border-color: var(--lambda-orange, #ff7700); }
+    .st-track-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted, #627284);
+      text-align: center;
+    }
     @media (max-width: 820px) {
       .st-player-bar { grid-template-columns: 1fr; gap: 10px; }
       .st-np-right { justify-content: space-between; }
@@ -10111,8 +10178,47 @@
       let queue = [];
       let queueIdx = -1;
       let activeGame = 'all';
+      let activeAlbumKey = null;
       let searchQ = '';
       let lastVol = 0.8;
+
+      function albumKeyFor(tr) {
+        return (tr.game || 'Valve') + '||' + (tr.album || tr.game || 'Soundtrack');
+      }
+
+      function fallbackCoverHtml(game, album) {
+        const seedStr = (game || '') + '|' + (album || '');
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i++) hash = ((hash << 5) - hash + seedStr.charCodeAt(i)) | 0;
+        const hue1 = Math.abs(hash) % 360;
+        const hue2 = (hue1 + 42) % 360;
+        return '<div class="st-fallback-cover" style="background:linear-gradient(145deg,hsl(' + hue1 + ',48%,26%),hsl(' + hue2 + ',52%,14%));">' +
+          '<div class="st-fallback-game">' + escapeHtml(game || 'Valve') + '</div>' +
+          '<div class="st-fallback-album">' + escapeHtml(album || game || 'OST') + '</div>' +
+        '</div>';
+      }
+
+      function groupIntoAlbums(list) {
+        const map = new Map();
+        list.forEach((tr) => {
+          const key = albumKeyFor(tr);
+          if (!map.has(key)) {
+            map.set(key, {
+              key,
+              game: tr.game || 'Valve',
+              album: tr.album || tr.game || 'Soundtrack',
+              artist: tr.artist || '',
+              coverUrl: tr.coverUrl || '',
+              tracks: []
+            });
+          }
+          const grp = map.get(key);
+          if (!grp.coverUrl && tr.coverUrl) grp.coverUrl = tr.coverUrl;
+          if (!grp.artist && tr.artist) grp.artist = tr.artist;
+          grp.tracks.push(tr);
+        });
+        return [...map.values()];
+      }
 
       function stT(k) {
         const l = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en' : 'hu';
@@ -10189,7 +10295,8 @@
         const pill = document.getElementById('stCountPill');
         if (!body) return;
         const list = filteredTracks();
-        if (pill) pill.textContent = String(list.length);
+        const albums = groupIntoAlbums(list);
+        if (pill) pill.textContent = String(albums.length);
 
         if (!allTracks.length) {
           body.innerHTML = '<div class="st-empty"><div class="st-empty-icon">🎧</div><div class="st-empty-title">' + escapeHtml(stT('emptyTitle')) + '</div><p>' + escapeHtml(stT('emptyDesc')) + '</p></div>';
@@ -10202,22 +10309,62 @@
         const cur = currentTrack();
         const player = getPlayer();
         const isPaused = !player || player.paused;
-        body.innerHTML = '<div class="st-grid">' + list.map((tr) => {
-          const isCur = cur && cur.id === tr.id;
-          const art = tr.coverUrl
-            ? '<img src="' + escapeHtml(tr.coverUrl) + '" alt="' + escapeHtml(tr.title) + '" loading="lazy" />'
-            : '<div class="st-art-placeholder">🎵</div>';
-          return '<div class="st-card ' + (isCur ? 'playing' : '') + '">' +
+
+        // Album detail view (Game → Album → Tracks)
+        if (activeAlbumKey) {
+          const selected = albums.find((a) => a.key === activeAlbumKey) || groupIntoAlbums(allTracks).find((a) => a.key === activeAlbumKey);
+          if (selected) {
+            const artHtml = selected.coverUrl
+              ? '<img src="' + escapeHtml(selected.coverUrl) + '" alt="' + escapeHtml(selected.album) + '" />'
+              : fallbackCoverHtml(selected.game, selected.album);
+            const backLbl = (typeof currentLang !== 'undefined' && currentLang === 'en') ? '← Back to Albums' : '← Vissza az albumokhoz';
+            const playAllLbl = (typeof currentLang !== 'undefined' && currentLang === 'en') ? '▶ Play Album' : '▶ Album lejátszása';
+            body.innerHTML =
+              '<div style="margin-bottom:14px;"><button type="button" class="comics-ctrl-btn" id="stBackAlbumsBtn">' + escapeHtml(backLbl) + '</button></div>' +
+              '<div class="st-album-detail-head">' +
+                '<div class="st-album-detail-art">' + artHtml + '</div>' +
+                '<div style="flex:1;min-width:200px;">' +
+                  '<span class="st-game-pill">' + escapeHtml(selected.game) + '</span>' +
+                  '<h3 style="font-family:\'Chakra Petch\',sans-serif;font-size:1.5rem;color:#fff;margin:8px 0 4px;">' + escapeHtml(selected.album) + '</h3>' +
+                  (selected.artist ? '<div style="color:var(--text-secondary,#8da2b5);font-size:0.88rem;margin-bottom:10px;">' + escapeHtml(selected.artist) + '</div>' : '') +
+                  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">' +
+                    '<button type="button" class="comics-ctrl-btn active" data-st-play-album="' + escapeHtml(selected.key) + '">' + escapeHtml(playAllLbl) + '</button>' +
+                    '<span style="font-family:\'JetBrains Mono\',monospace;font-size:0.76rem;color:var(--text-muted,#627284);">' + selected.tracks.length + ' tracks</span>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="st-tracklist">' + selected.tracks.map((tr, idx) => {
+                const isCur = cur && cur.id === tr.id;
+                return '<div class="st-track-row ' + (isCur ? 'playing' : '') + '" data-st-play="' + escapeHtml(tr.id) + '">' +
+                  '<div class="st-track-num">' + (isCur && !isPaused ? '❚❚' : (idx + 1)) + '</div>' +
+                  '<div style="min-width:0;">' +
+                    '<div style="font-weight:600;color:#fff;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(tr.title) + '</div>' +
+                    (tr.artist ? '<div style="font-size:0.75rem;color:var(--text-muted,#627284);">' + escapeHtml(tr.artist) + '</div>' : '') +
+                  '</div>' +
+                  '<button type="button" class="st-queue-add-btn" data-st-enqueue="' + escapeHtml(tr.id) + '">' + escapeHtml(stT('addQueue')) + '</button>' +
+                '</div>';
+              }).join('') + '</div>';
+            return;
+          }
+          activeAlbumKey = null;
+        }
+
+        // Album grid view
+        body.innerHTML = '<div class="st-grid">' + albums.map((alb) => {
+          const isAlbumPlaying = cur && albumKeyFor(cur) === alb.key && !isPaused;
+          const art = alb.coverUrl
+            ? '<img src="' + escapeHtml(alb.coverUrl) + '" alt="' + escapeHtml(alb.album) + '" loading="lazy" />'
+            : fallbackCoverHtml(alb.game, alb.album);
+          return '<div class="st-card ' + (cur && albumKeyFor(cur) === alb.key ? 'playing' : '') + '" data-st-open-album="' + escapeHtml(alb.key) + '" style="cursor:pointer;">' +
             '<div class="st-art-wrap">' + art +
-              '<button type="button" class="st-play-fab" data-st-play="' + escapeHtml(tr.id) + '" aria-label="Play">' + (isCur && !isPaused ? '❚❚' : '▶') + '</button>' +
+              '<button type="button" class="st-play-fab" data-st-play-album="' + escapeHtml(alb.key) + '" aria-label="Play Album">' + (isAlbumPlaying ? '❚❚' : '▶') + '</button>' +
             '</div>' +
             '<div class="st-card-info">' +
-              '<div class="st-track-title">' + escapeHtml(tr.title) + '</div>' +
-              (tr.album ? '<div class="st-track-album">' + escapeHtml(tr.album) + '</div>' : '') +
-              (tr.artist ? '<div class="st-track-artist">' + escapeHtml(tr.artist) + '</div>' : '') +
+              '<div class="st-track-title">' + escapeHtml(alb.album) + '</div>' +
+              (alb.artist ? '<div class="st-track-artist">' + escapeHtml(alb.artist) + '</div>' : '') +
               '<div class="st-card-footer">' +
-                '<span class="st-game-pill">' + escapeHtml(tr.game || 'Valve') + '</span>' +
-                '<button type="button" class="st-queue-add-btn" data-st-enqueue="' + escapeHtml(tr.id) + '">' + escapeHtml(stT('addQueue')) + '</button>' +
+                '<span class="st-game-pill">' + escapeHtml(alb.game) + '</span>' +
+                '<span style="font-family:\'JetBrains Mono\',monospace;font-size:0.7rem;color:var(--text-muted,#627284);">' + alb.tracks.length + '</span>' +
               '</div>' +
             '</div></div>';
         }).join('') + '</div>';
@@ -10332,14 +10479,19 @@
           const b = e.target.closest('.st-chip[data-st-game]');
           if (!b) return;
           activeGame = b.getAttribute('data-st-game');
+          activeAlbumKey = null;
           renderChips();
           renderGrid();
         });
         if (body) body.addEventListener('click', (e) => {
-          const playB = e.target.closest('[data-st-play]');
-          if (playB) { playTrackById(playB.getAttribute('data-st-play')); return; }
+          if (e.target.closest('#stBackAlbumsBtn')) {
+            activeAlbumKey = null;
+            renderGrid();
+            return;
+          }
           const enqB = e.target.closest('[data-st-enqueue]');
           if (enqB) {
+            e.stopPropagation();
             const tr = allTracks.find((x) => x && x.id === enqB.getAttribute('data-st-enqueue'));
             if (tr) {
               queue.push(tr);
@@ -10347,6 +10499,25 @@
               renderQueue();
               if (typeof showToast === 'function') showToast('➕ ' + tr.title);
             }
+            return;
+          }
+          const playAlbB = e.target.closest('[data-st-play-album]');
+          if (playAlbB) {
+            e.stopPropagation();
+            const key = playAlbB.getAttribute('data-st-play-album');
+            const albTracks = allTracks.filter((x) => albumKeyFor(x) === key);
+            if (albTracks.length) {
+              queue = albTracks.slice();
+              playQueueIndex(0);
+            }
+            return;
+          }
+          const playB = e.target.closest('[data-st-play]');
+          if (playB) { playTrackById(playB.getAttribute('data-st-play')); return; }
+          const openAlb = e.target.closest('[data-st-open-album]');
+          if (openAlb) {
+            activeAlbumKey = openAlb.getAttribute('data-st-open-album');
+            renderGrid();
           }
         });
         if (ppBtn && player) ppBtn.addEventListener('click', () => {
