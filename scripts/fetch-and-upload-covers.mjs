@@ -23,7 +23,7 @@ const ALBUM_STEAM_MAP = {
   'Day of Defeat||Day of Defeat Soundtrack 2005': { appId: 300, kind: 'official-steam-game', name: 'Day of Defeat: Source' },
   'Deadlock||Deadlock OST 2024': { appId: 1422450, kind: 'official-steam-game', name: 'Deadlock' },
   'Dota||Dota Underlords OST 2020': { appId: 1046930, kind: 'official-steam-game', name: 'Dota Underlords' },
-  'Half-Life||Half Life Alyx OST 2020': { appId: 1409140, kind: 'official-steam-soundtrack', name: 'Half-Life: Alyx Soundtrack' },
+  'Half-Life||Half Life Alyx OST 2020': { appId: 1310460, kind: 'official-steam-soundtrack', name: 'Half-Life: Alyx Soundtrack' },
   'Half-Life||Half_Life 2 OST 2004': { appId: 323140, kind: 'official-steam-soundtrack', name: 'Half-Life 2 Soundtrack' },
   'Half-Life||Half_Life 2_EP1_OST 2006': { appId: 323150, kind: 'official-steam-soundtrack', name: 'Half-Life 2: Episode One Soundtrack' },
   'Half-Life||Half_Life 2_EP2_OST 2007': { appId: 323160, kind: 'official-steam-soundtrack', name: 'Half-Life 2: Episode Two Soundtrack' },
@@ -48,7 +48,7 @@ function mapAlbum(game, album) {
   const key = `${game}||${album}`;
   if (ALBUM_STEAM_MAP[key]) return ALBUM_STEAM_MAP[key];
   if (album.includes('Half-Life Alyx Soundtrack (Chapter')) {
-    return { appId: 1409140, kind: 'official-steam-soundtrack', name: 'Half-Life: Alyx Soundtrack' };
+    return { appId: 1310460, kind: 'official-steam-soundtrack', name: 'Half-Life: Alyx Soundtrack' };
   }
   return null;
 }
