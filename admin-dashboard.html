@@ -114,6 +114,51 @@
       border-radius: 10px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
       overflow: hidden;
+      scroll-margin-top: 86px;
+    }
+    .section-jump-bar {
+      position: sticky;
+      top: 12px;
+      z-index: 40;
+      background: rgba(18, 24, 33, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid #24364a;
+      border-left: 3px solid var(--lambda-orange);
+      border-radius: 8px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .section-jump-label {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--steam-blue);
+      white-space: nowrap;
+    }
+    .section-jump-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 440px;
+    }
+    .section-jump-select {
+      padding: 7px 11px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .section-top-btn {
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .panel-stripe {
       height: 3px;
@@ -937,6 +982,8 @@
     }
 
     @media (max-width: 720px) {
+      .section-jump-bar { top: 8px; padding: 9px 12px; flex-wrap: wrap; gap: 8px; }
+      .section-jump-controls { max-width: 100%; width: 100%; }
       .stats-kpi-grid { grid-template-columns: 1fr; }
       .dist-row { grid-template-columns: 130px 1fr 36px; gap: 8px; }
       .recent-item { flex-direction: column; align-items: flex-start; }
@@ -958,6 +1005,14 @@
         <button type="button" class="btn-logout" id="logoutBtn">Logout</button>
       </div>
     </div>
+
+    <nav class="section-jump-bar" id="sectionJumpBar" aria-label="Admin Section Navigation">
+      <label for="sectionJumpSelect" class="section-jump-label">Jump to Section</label>
+      <div class="section-jump-controls">
+        <select id="sectionJumpSelect" class="form-control section-jump-select"></select>
+        <button type="button" class="btn-secondary section-top-btn" id="sectionJumpTopBtn" title="Scroll back to top">↑ Top</button>
+      </div>
+    </nav>
 
     <!-- SECTION 0: ARCHIVE STATISTICS -->
     <div class="panel-card" id="archiveStatsSection">
@@ -1528,7 +1583,7 @@
     </div>
 
     <!-- SECTION 4: WINTER EFFECTS MANAGEMENT -->
-    <div class="panel-card">
+    <div class="panel-card" id="winterEffectsSection">
       <div class="panel-stripe"></div>
       <div class="panel-header">
         <div>
@@ -4257,6 +4312,61 @@
           setFeedback(privStFeedback, 'Could not update eligibility flag.', 'error');
         }
       });
+
+      const sectionJumpBar = document.getElementById('sectionJumpBar');
+      const sectionJumpSelect = document.getElementById('sectionJumpSelect');
+      const sectionJumpTopBtn = document.getElementById('sectionJumpTopBtn');
+      const adminSections = Array.from(document.querySelectorAll('.admin-container > .panel-card')).map((card, idx) => {
+        if (!card.id) card.id = `adminSection_${idx}`;
+        const titleEl = card.querySelector('.panel-section-title');
+        const label = titleEl ? titleEl.textContent.trim() : `Section ${idx + 1}`;
+        return { id: card.id, el: card, label };
+      });
+      if (sectionJumpSelect && adminSections.length) {
+        sectionJumpSelect.innerHTML = adminSections
+          .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`)
+          .join('');
+        let ignoreScrollSpyUntil = 0;
+        const scrollToSection = (sectionId) => {
+          const target = adminSections.find((s) => s.id === sectionId);
+          if (!target) return;
+          ignoreScrollSpyUntil = Date.now() + 750;
+          const barHeight = sectionJumpBar ? sectionJumpBar.getBoundingClientRect().height : 56;
+          const offset = barHeight + 24;
+          const top = Math.max(0, window.scrollY + target.el.getBoundingClientRect().top - offset);
+          window.scrollTo({ top, behavior: 'smooth' });
+        };
+        sectionJumpSelect.addEventListener('change', () => {
+          scrollToSection(sectionJumpSelect.value);
+        });
+        if (sectionJumpTopBtn) {
+          sectionJumpTopBtn.addEventListener('click', () => {
+            ignoreScrollSpyUntil = Date.now() + 750;
+            sectionJumpSelect.value = adminSections[0].id;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+        let scrollSpyRaf = null;
+        window.addEventListener('scroll', () => {
+          if (Date.now() < ignoreScrollSpyUntil) return;
+          if (scrollSpyRaf) return;
+          scrollSpyRaf = requestAnimationFrame(() => {
+            scrollSpyRaf = null;
+            if (Date.now() < ignoreScrollSpyUntil) return;
+            const barHeight = sectionJumpBar ? sectionJumpBar.getBoundingClientRect().height : 56;
+            const threshold = barHeight + 48;
+            let activeId = adminSections[0].id;
+            for (const s of adminSections) {
+              if (s.el.getBoundingClientRect().top <= threshold) {
+                activeId = s.id;
+              }
+            }
+            if (sectionJumpSelect.value !== activeId) {
+              sectionJumpSelect.value = activeId;
+            }
+          });
+        }, { passive: true });
+      }
 
       loadStats();
       loadSettings();
