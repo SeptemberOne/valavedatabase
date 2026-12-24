@@ -3993,40 +3993,11 @@
             <button class="clear-search-btn" id="clearSearchBtn" onclick="clearSearch()">✕</button>
           </div>
 
-          <div class="filter-pills-row" id="archiveFilterPillsRow">
-            <button class="filter-pill active" onclick="setCategoryFilter('all', this)">
-              <span id="pillLabelAll">🌐 Összes</span> <span class="pill-count" id="pillCountAll" data-cat="all">61</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Half-Life', this)">
-              ☢️ Half-Life <span class="pill-count" data-cat="Half-Life">16</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Counter-Strike', this)">
-              💣 Counter-Strike <span class="pill-count" data-cat="Counter-Strike">22</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Steam2 Teraleak', this)">
-              💾 Steam2 Teraleak <span class="pill-count" data-cat="Steam2 Teraleak">17</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Portal', this)">
-              🌀 Portal <span class="pill-count" data-cat="Portal">10</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Left 4 Dead', this)">
-              🧟 Left 4 Dead <span class="pill-count" data-cat="Left 4 Dead">2</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Team Fortress', this)">
-              🎯 Team Fortress <span class="pill-count" data-cat="Team Fortress">1</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Dota 2', this)">
-              🛡️ Dota 2 <span class="pill-count" data-cat="Dota 2">1</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Deadlock', this)">
-              ⚡ Deadlock <span class="pill-count" data-cat="Deadlock">1</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Eszközök', this)">
-              <span id="pillLabelTools">🛠️ Eszközök</span> <span class="pill-count" data-cat="Eszközök">3</span>
-            </button>
-            <button class="filter-pill" onclick="setCategoryFilter('Média & Könyv', this)">
-              <span id="pillLabelMedia">📚 Média & Könyvek</span> <span class="pill-count" data-cat="Média & Könyv">5</span>
-            </button>
+          <div class="archive-category-dropdown-wrap" id="archiveFilterPillsRow" style="display:flex;align-items:center;gap:10px;margin:2px 0 4px;">
+            <label for="archiveCategorySelect" id="archiveCategoryLabel" style="font-size:0.82rem;font-weight:600;color:var(--text-secondary,#8da2b5);white-space:nowrap;">Kategória:</label>
+            <select id="archiveCategorySelect" class="sort-select" onchange="setCategoryFilter(this.value)" style="flex:1;max-width:340px;padding:8px 12px;font-size:0.88rem;background:#0d131b;border:1px solid #26394e;color:#e6edf3;border-radius:6px;cursor:pointer;outline:none;transition:border-color 0.15s ease,box-shadow 0.15s ease;">
+              <option value="all">🌐 Összes (61)</option>
+            </select>
           </div>
 
           <div class="results-info-row">
@@ -6754,39 +6725,15 @@
     ];
 
     function renderCategoryPills() {
-      const row = document.getElementById('archiveFilterPillsRow');
-      if (!row) return;
+      const sel = document.getElementById('archiveCategorySelect');
+      const lbl = document.getElementById('archiveCategoryLabel');
+      if (lbl) lbl.textContent = currentLang === 'en' ? 'Category:' : 'Kategória:';
+      if (!sel) return;
 
       if (currentCategory !== 'all' && !ARCHIVE_CATEGORIES.some((c) => c.id === currentCategory)) {
         currentCategory = 'all';
       }
 
-      const allLabel = currentLang === 'en' ? '🌐 All' : '🌐 Összes';
-      let html = `
-        <button class="filter-pill ${currentCategory === 'all' ? 'active' : ''}" onclick="setCategoryFilter('all', this)">
-          <span id="pillLabelAll">${allLabel}</span> <span class="pill-count" id="pillCountAll" data-cat="all">${ARCHIVE_ITEMS.length}</span>
-        </button>
-      `;
-
-      ARCHIVE_CATEGORIES.forEach((cat) => {
-        const displayName = currentLang === 'en' ? (cat.name_en || cat.name) : cat.name;
-        const isActive = currentCategory === cat.id ? 'active' : '';
-        const safeId = escapeHtml(cat.id).replace(/'/g, '&#39;');
-        html += `
-          <button class="filter-pill ${isActive}" onclick="setCategoryFilter('${safeId}', this)">
-            <span>${escapeHtml(cat.icon || '📁')} ${escapeHtml(displayName)}</span> <span class="pill-count" data-cat="${escapeHtml(cat.id)}">0</span>
-          </button>
-        `;
-      });
-
-      row.innerHTML = html;
-      updateArchiveCounts();
-      if (typeof window.applyPillSnow === 'function') {
-        window.applyPillSnow();
-      }
-    }
-
-    function updateArchiveCounts() {
       const counts = {};
       ARCHIVE_ITEMS.forEach((item) => {
         if (!item) return;
@@ -6798,14 +6745,22 @@
         }
       });
 
-      document.querySelectorAll('#archiveFilterPillsRow .pill-count[data-cat]').forEach((badge) => {
-        const cat = badge.getAttribute('data-cat');
-        if (cat === 'all') {
-          badge.textContent = String(ARCHIVE_ITEMS.length);
-        } else {
-          badge.textContent = String(counts[cat] || 0);
-        }
+      const allLabel = currentLang === 'en' ? '🌐 All' : '🌐 Összes';
+      let html = `<option value="all">${allLabel} (${ARCHIVE_ITEMS.length})</option>`;
+
+      ARCHIVE_CATEGORIES.forEach((cat) => {
+        const displayName = currentLang === 'en' ? (cat.name_en || cat.name) : cat.name;
+        const count = counts[cat.id] || 0;
+        const safeId = escapeHtml(cat.id);
+        html += `<option value="${safeId}">${escapeHtml(cat.icon || '📁')} ${escapeHtml(displayName)} (${count})</option>`;
       });
+
+      sel.innerHTML = html;
+      sel.value = currentCategory;
+    }
+
+    function updateArchiveCounts() {
+      renderCategoryPills();
     }
 
     async function fetchServerArchive() {
@@ -7047,12 +7002,10 @@
       renderArchive();
     }
 
-    function setCategoryFilter(category, btnElement) {
-      currentCategory = category;
-      document.querySelectorAll('.filter-pill').forEach(pill => pill.classList.remove('active'));
-      if (btnElement) {
-        btnElement.classList.add('active');
-      }
+    function setCategoryFilter(category) {
+      currentCategory = category || 'all';
+      const sel = document.getElementById('archiveCategorySelect');
+      if (sel && sel.value !== currentCategory) sel.value = currentCategory;
       renderArchive();
     }
 
