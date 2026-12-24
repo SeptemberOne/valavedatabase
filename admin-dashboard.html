@@ -3441,17 +3441,48 @@
         batchComicClearBtn.disabled = batchUploading;
       }
 
+      function getAllComicCategories() {
+        const base = [
+          'Half-Life',
+          'Portal',
+          'Team Fortress',
+          'Left 4 Dead',
+          'Counter-Strike',
+          'Dota 2',
+          'Deadlock',
+          'Valve'
+        ];
+        const set = new Set(base);
+        currentComics.forEach((c) => {
+          if (c && c.category && String(c.category).trim()) {
+            set.add(String(c.category).trim());
+          }
+        });
+        batchQueue.forEach((q) => {
+          if (q && q.category && String(q.category).trim()) {
+            set.add(String(q.category).trim());
+          }
+        });
+        return Array.from(set);
+      }
+
       function renderBatchQueue() {
         if (!batchQueue.length) {
           batchComicQueueBody.innerHTML = '';
           updateBatchSummary();
           return;
         }
+        const categoryOptions = getAllComicCategories();
         batchComicQueueBody.innerHTML = batchQueue.map((item) => {
           const safeQid = escapeHtml(item.qid);
           const disabledAttr = (batchUploading || item.status === 'done') ? 'disabled' : '';
           const relInfo = item.relPath ? `<div class="entry-id">${escapeHtml(item.relPath)}</div>` : '';
           const errHtml = item.errorMsg ? `<div style="color:#ff8a93;font-size:0.74rem;margin-top:4px;">${escapeHtml(item.errorMsg)}</div>` : '';
+          const optsHtml = categoryOptions.map((cat) => {
+            const label = cat === 'Valve' ? 'Valve (General / Other)' : cat;
+            const sel = item.category === cat ? 'selected' : '';
+            return `<option value="${escapeHtml(cat)}" ${sel}>${escapeHtml(label)}</option>`;
+          }).join('');
           return `
             <tr data-batch-id="${safeQid}">
               <td>
@@ -3460,10 +3491,12 @@
                 ${relInfo}
               </td>
               <td>
-                <input type="text" class="form-control batch-title-input" data-qid="${safeQid}" value="${escapeHtml(item.title)}" ${disabledAttr} style="min-width:170px;padding:7px 9px;font-size:0.83rem;" />
+                <input type="text" class="form-control batch-title-input" data-qid="${safeQid}" value="${escapeHtml(item.title)}" placeholder="Enter comic title..." aria-label="Comic Title" ${disabledAttr} style="min-width:190px;padding:7px 9px;font-size:0.84rem;" />
               </td>
               <td>
-                <input type="text" class="form-control batch-cat-input" list="comicCategoryPresets" data-qid="${safeQid}" value="${escapeHtml(item.category)}" ${disabledAttr} style="min-width:130px;padding:7px 9px;font-size:0.83rem;" />
+                <select class="form-control batch-cat-select" data-qid="${safeQid}" aria-label="Game Category" ${disabledAttr} style="min-width:165px;padding:7px 9px;font-size:0.84rem;">
+                  ${optsHtml}
+                </select>
               </td>
               <td style="min-width:160px;">
                 <span class="batch-status ${escapeHtml(item.status)}" data-batch-status="${safeQid}">${escapeHtml(item.statusText)}</span>
@@ -3546,30 +3579,47 @@
         }
       });
 
+      function refreshBatchItemDuplicateState(item) {
+        if (!item || (item.status !== 'duplicate' && item.status !== 'queued')) return;
+        const dup = isDuplicateInLibrary(item.title, item.category, item.file);
+        item.status = dup ? 'duplicate' : 'queued';
+        item.statusText = dup ? 'Duplicate (in library)' : 'Queued';
+        const badge = batchComicQueueBody.querySelector(`[data-batch-status="${item.qid}"]`);
+        if (badge) {
+          badge.className = 'batch-status ' + item.status;
+          badge.textContent = item.statusText;
+        }
+        updateBatchSummary();
+      }
+
       batchComicQueueBody.addEventListener('input', (e) => {
         const titleEl = e.target.closest('.batch-title-input');
         if (titleEl) {
           const item = batchQueue.find((q) => q.qid === titleEl.getAttribute('data-qid'));
           if (item) {
             item.title = titleEl.value;
-            if (item.status === 'duplicate' || item.status === 'queued') {
-              const dup = isDuplicateInLibrary(item.title, item.category, item.file);
-              item.status = dup ? 'duplicate' : 'queued';
-              item.statusText = dup ? 'Duplicate (in library)' : 'Queued';
-              const badge = batchComicQueueBody.querySelector(`[data-batch-status="${item.qid}"]`);
-              if (badge) {
-                badge.className = 'batch-status ' + item.status;
-                badge.textContent = item.statusText;
-              }
-              updateBatchSummary();
-            }
+            refreshBatchItemDuplicateState(item);
+          }
+        }
+      });
+
+      batchComicQueueBody.addEventListener('change', (e) => {
+        const catEl = e.target.closest('.batch-cat-select');
+        if (catEl) {
+          const item = batchQueue.find((q) => q.qid === catEl.getAttribute('data-qid'));
+          if (item) {
+            item.category = catEl.value;
+            refreshBatchItemDuplicateState(item);
           }
           return;
         }
-        const catEl = e.target.closest('.batch-cat-input');
-        if (catEl) {
-          const item = batchQueue.find((q) => q.qid === catEl.getAttribute('data-qid'));
-          if (item) item.category = catEl.value;
+        const titleEl = e.target.closest('.batch-title-input');
+        if (titleEl) {
+          const item = batchQueue.find((q) => q.qid === titleEl.getAttribute('data-qid'));
+          if (item) {
+            item.title = titleEl.value;
+            refreshBatchItemDuplicateState(item);
+          }
         }
       });
 
