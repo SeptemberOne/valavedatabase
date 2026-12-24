@@ -822,6 +822,176 @@ export default {
       });
     }
 
+    // 3c. REUSABLE MINI-GAME TOP 10 LEADERBOARD API (/api/minigames/leaderboard?game=<id>)
+    if (pathname === '/api/minigames/leaderboard') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const sanitizeGameId = (raw) => String(raw || 'sector17-sled').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'sector17-sled';
+      const MAX_ENTRIES = 10;
+      const MAX_SCORE = 500000;
+      const LB_RL_MAX = 6;
+      const LB_RL_WINDOW = 60; // seconds
+
+      const sortEntries = (list) => [...list].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (a.ts || 0) - (b.ts || 0);
+      }).slice(0, MAX_ENTRIES);
+
+      if (request.method === 'GET') {
+        const gameId = sanitizeGameId(url.searchParams.get('game'));
+        try {
+          let map = {};
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('minigame_leaderboards');
+            if (raw) { try { map = JSON.parse(raw) || {}; } catch (_) {} }
+          }
+          const entries = Array.isArray(map[gameId]) ? sortEntries(map[gameId]) : [];
+          return new Response(JSON.stringify({ game: gameId, entries }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Failed to load leaderboard', game: gameId, entries: [] }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+
+      if (request.method === 'POST') {
+        if (!env || !env.NEWS_KV) {
+          return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+            status: 503,
+            headers: JSON_HEADERS
+          });
+        }
+
+        // Per-IP rate limit to deter spam
+        const clientIp = (request.headers.get('cf-connecting-ip') || 'local').replace(/[^a-zA-Z0-9_.:-]/g, '_');
+        const rlKey = `lb_rl:${clientIp}`;
+        let rl = { count: 0, resetAt: Date.now() + LB_RL_WINDOW * 1000 };
+        try {
+          const rawRl = await env.NEWS_KV.get(rlKey);
+          if (rawRl) {
+            const parsedRl = JSON.parse(rawRl);
+            if (parsedRl && parsedRl.resetAt > Date.now()) rl = parsedRl;
+          }
+        } catch (_) {}
+        if (rl.count >= LB_RL_MAX) {
+          return new Response(JSON.stringify({ error: 'Too many submissions. Please wait a minute and try again.' }), {
+            status: 429,
+            headers: JSON_HEADERS
+          });
+        }
+
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: JSON_HEADERS
+          });
+        }
+
+        const gameId = sanitizeGameId(body.game || url.searchParams.get('game'));
+        const score = parseInt(body.score, 10);
+        const rawNick = typeof body.nickname === 'string' ? body.nickname.trim().replace(/\s+/g, ' ') : '';
+
+        if (isNaN(score) || score <= 0 || score > MAX_SCORE) {
+          return new Response(JSON.stringify({ error: 'Invalid score value.' }), {
+            status: 400,
+            headers: JSON_HEADERS
+          });
+        }
+        if (rawNick.length < 2 || rawNick.length > 18) {
+          return new Response(JSON.stringify({ error: 'Nickname must be between 2 and 18 characters.' }), {
+            status: 400,
+            headers: JSON_HEADERS
+          });
+        }
+        if (!/^[\p{L}\p{N} _.\-]+$/u.test(rawNick)) {
+          return new Response(JSON.stringify({ error: 'Nickname may only contain letters, numbers, spaces, hyphens, dots, or underscores.' }), {
+            status: 400,
+            headers: JSON_HEADERS
+          });
+        }
+
+        rl.count += 1;
+        await env.NEWS_KV.put(rlKey, JSON.stringify(rl), { expirationTtl: LB_RL_WINDOW });
+
+        let map = {};
+        const raw = await env.NEWS_KV.get('minigame_leaderboards');
+        if (raw) { try { map = JSON.parse(raw) || {}; } catch (_) {} }
+        const current = Array.isArray(map[gameId]) ? sortEntries(map[gameId]) : [];
+
+        // Check Top 10 qualification
+        const lowestTop = current.length >= MAX_ENTRIES ? current[current.length - 1].score : -1;
+        if (current.length >= MAX_ENTRIES && score <= lowestTop) {
+          return new Response(JSON.stringify({ error: 'Score does not qualify for the Top 10.', qualifies: false, entries: current }), {
+            status: 409,
+            headers: JSON_HEADERS
+          });
+        }
+
+        // Duplicate submission guard (same nickname + score within 60 seconds)
+        const now = Date.now();
+        const dup = current.find((e) =>
+          e &&
+          String(e.nickname || '').toLowerCase() === rawNick.toLowerCase() &&
+          e.score === score &&
+          typeof e.ts === 'number' &&
+          (now - e.ts) < 60000
+        );
+        if (dup) {
+          return new Response(JSON.stringify({ success: true, duplicate: true, entryId: dup.id, game: gameId, entries: current }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        }
+
+        const newEntry = {
+          id: `lb-${now}-${Math.random().toString(36).slice(2, 7)}`,
+          nickname: rawNick,
+          score,
+          date: new Date(now).toISOString().slice(0, 10),
+          ts: now
+        };
+        const nextEntries = sortEntries([...current, newEntry]);
+        map[gameId] = nextEntries;
+        await env.NEWS_KV.put('minigame_leaderboards', JSON.stringify(map));
+
+        // Keep minigame_highscores in sync without lowering historical best
+        try {
+          let hsMap = {};
+          const hsRaw = await env.NEWS_KV.get('minigame_highscores');
+          if (hsRaw) { try { hsMap = JSON.parse(hsRaw) || {}; } catch (_) {} }
+          const prevBest = parseInt(hsMap[gameId], 10) || 0;
+          if (score > prevBest) {
+            hsMap[gameId] = score;
+            await env.NEWS_KV.put('minigame_highscores', JSON.stringify(hsMap));
+          }
+        } catch (_) {}
+
+        return new Response(JSON.stringify({
+          success: true,
+          qualifies: true,
+          entryId: newEntry.id,
+          game: gameId,
+          entries: nextEntries
+        }), {
+          status: 201,
+          headers: JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
     // 4. VISITORS API ENDPOINTS (/api/visitors)
     if (pathname === '/api/visitors') {
       if (request.method === 'OPTIONS') {

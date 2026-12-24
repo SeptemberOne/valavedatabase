@@ -3683,6 +3683,185 @@
       max-width: 460px;
       width: 100%;
     }
+
+    /* =========================================================================
+       λ SECTOR 17 – HALL OF FAME (Reusable Global Top 10 Leaderboard)
+       ========================================================================= */
+    .lb-panel {
+      background: linear-gradient(180deg, #101721 0%, #0d131b 100%);
+      border: 1px solid #22354a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .lb-header {
+      padding: 11px 14px;
+      background: linear-gradient(90deg, #131d29 0%, #1a2432 100%);
+      border-bottom: 1px solid #22354a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lb-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lb-title .lb-lambda { color: #ff7700; }
+    .lb-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      font-weight: 700;
+      color: #66c0f4;
+      background: rgba(102, 192, 244, 0.12);
+      border: 1px solid rgba(102, 192, 244, 0.28);
+      padding: 2px 6px;
+      border-radius: 10px;
+      text-transform: uppercase;
+    }
+    .lb-list {
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lb-row {
+      display: grid;
+      grid-template-columns: 36px 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: #131b26;
+      border: 1px solid #1e2d3f;
+      font-size: 0.8rem;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .lb-row:hover { background: #182332; border-color: #2f465e; }
+    .lb-row.rank-1 {
+      background: linear-gradient(90deg, rgba(245, 197, 66, 0.18) 0%, rgba(255, 119, 0, 0.08) 100%);
+      border-color: rgba(245, 197, 66, 0.55);
+      box-shadow: 0 0 14px rgba(245, 197, 66, 0.12);
+    }
+    .lb-row.lb-highlight {
+      border-color: #34d399;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45), 0 0 14px rgba(52, 211, 153, 0.18);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .lb-rank {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted, #627284);
+      text-align: center;
+    }
+    .lb-row.rank-1 .lb-rank { color: #facc15; }
+    .lb-nick {
+      color: #e6edf3;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .lb-row.rank-1 .lb-nick { color: #fef08a; }
+    .lb-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.79rem;
+      color: #66c0f4;
+      white-space: nowrap;
+    }
+    .lb-row.rank-1 .lb-score { color: #facc15; }
+    .lb-date {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      color: var(--text-muted, #627284);
+      white-space: nowrap;
+    }
+    .lb-empty {
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--text-secondary, #8da2b5);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    /* Qualifying Nickname Entry Modal */
+    .sled-lb-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 12, 0.86);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 2200;
+    }
+    .sled-lb-backdrop.active { display: flex; }
+    .sled-lb-card {
+      width: 100%;
+      max-width: 420px;
+      background: #121821;
+      border: 1px solid #35506d;
+      border-radius: 10px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 32px rgba(245, 197, 66, 0.12);
+      overflow: hidden;
+    }
+    .sled-lb-body {
+      padding: 20px 22px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+    .sled-lb-score-box {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: #facc15;
+      background: rgba(245, 197, 66, 0.08);
+      border: 1px solid rgba(245, 197, 66, 0.35);
+      border-radius: 8px;
+      padding: 8px 12px;
+      letter-spacing: 1px;
+    }
+    .sled-lb-input {
+      width: 100%;
+      background: #0b1017;
+      border: 1px solid #2b4159;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.96rem;
+      padding: 10px 12px;
+      font-family: inherit;
+      text-align: center;
+      outline: none;
+    }
+    .sled-lb-input:focus {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.2);
+    }
+    .sled-lb-msg {
+      font-size: 0.8rem;
+      min-height: 18px;
+      color: var(--text-secondary, #8da2b5);
+    }
+    .sled-lb-msg.error { color: #ff8a93; }
+    .sled-lb-msg.success { color: #34d399; }
+    @media (max-width: 520px) {
+      .lb-row { grid-template-columns: 32px 1fr auto; }
+      .lb-date { display: none; }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -4352,6 +4531,17 @@
           </div>
         </div>
 
+        <!-- Global Top 10 Leaderboard: λ SECTOR 17 – HALL OF FAME -->
+        <div class="lb-panel" id="sledLeaderboardPanel">
+          <div class="lb-header">
+            <div class="lb-title"><span class="lb-lambda">λ</span> SECTOR 17 – HALL OF FAME</div>
+            <span class="lb-badge">TOP 10</span>
+          </div>
+          <div class="lb-list" id="sledLeaderboardList">
+            <div class="lb-empty">Loading Hall of Fame...</div>
+          </div>
+        </div>
+
         <!-- Middle Horizontal Ad Banner Slot -->
         <div class="ad-slot-container ad-slot-horizontal" id="adSlotMiddle">
           <!-- ValveDatabase_Middle -->
@@ -4652,6 +4842,27 @@
       <div class="sled-controls-foot">
         <span>A/D or ←/→ or Drag • Space / Click: Gravity Pulse • P: Pause</span>
         <span id="sledFooterBest" style="color:#ffb36b;">Global Best: 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top 10 Leaderboard Nickname Submission Modal -->
+  <div class="sled-lb-backdrop" id="sledLbModalBackdrop" role="dialog" aria-modal="true" aria-label="Hall of Fame Entry">
+    <div class="sled-lb-card">
+      <div class="xmas-stripe"></div>
+      <div class="sled-lb-body">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;letter-spacing:1.4px;color:#facc15;text-transform:uppercase;">Top 10 Qualified</div>
+        <h3 style="font-family:'Chakra Petch',sans-serif;font-size:1.35rem;color:#fff;text-transform:uppercase;">λ Sector 17 – Hall of Fame</h3>
+        <div class="sled-lb-score-box" id="sledLbAchievedScore">0</div>
+        <p style="font-size:0.84rem;color:var(--text-secondary,#8da2b5);line-height:1.45;">Your score qualified for the global Top 10. Enter your nickname to claim your rank:</p>
+        <form id="sledLbForm" autocomplete="off" style="display:flex;flex-direction:column;gap:10px;">
+          <input type="text" id="sledLbNickInput" class="sled-lb-input" placeholder="Enter nickname (2–18 chars)" minlength="2" maxlength="18" required />
+          <div class="sled-lb-msg" id="sledLbMsg" role="status" aria-live="polite"></div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button type="button" class="btn-xmas-archive" id="sledLbSkipBtn" style="flex:0 0 auto;padding:10px 16px;">Skip</button>
+            <button type="submit" class="btn-xmas-play" id="sledLbSubmitBtn" style="flex:1;padding:10px 18px;">Submit Score</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -10864,21 +11075,96 @@
         }
       }
 
-      function finishGame(victory) {
+      let sledLeaderboard = [];
+      let sledLastSubmittedId = null;
+      let sledPendingScore = 0;
+
+      function renderLeaderboard(gameId, entries, highlightId) {
+        if (gameId !== 'sector17-sled') return;
+        const wrap = document.getElementById('sledLeaderboardList');
+        if (!wrap) return;
+        if (!Array.isArray(entries) || entries.length === 0) {
+          wrap.innerHTML = '<div class="lb-empty">No scores recorded yet.<br/>Play <strong>λ Sector 17: Sled Run</strong> to claim #1!</div>';
+          return;
+        }
+        wrap.innerHTML = entries.map((e, idx) => {
+          const rank = idx + 1;
+          const isFirst = rank === 1;
+          const isHi = highlightId && e.id === highlightId;
+          const cls = 'lb-row' + (isFirst ? ' rank-1' : '') + (isHi ? ' lb-highlight' : '');
+          const rankLabel = isFirst ? '👑 #1' : ('#' + rank);
+          const safeNick = escapeHtml(e.nickname || 'Pilot');
+          const safeScore = (parseInt(e.score, 10) || 0).toLocaleString();
+          const safeDate = escapeHtml(e.date || '');
+          return '<div class="' + cls + '">' +
+            '<span class="lb-rank">' + rankLabel + '</span>' +
+            '<span class="lb-nick" title="' + safeNick + '">' + safeNick + '</span>' +
+            '<span class="lb-score">' + safeScore + '</span>' +
+            '<span class="lb-date">' + safeDate + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      async function loadLeaderboard(gameId) {
+        try {
+          const r = await fetch('/api/minigames/leaderboard?game=' + encodeURIComponent(gameId), { cache: 'no-store' });
+          if (r.ok) {
+            const d = await r.json();
+            if (gameId === 'sector17-sled') {
+              sledLeaderboard = Array.isArray(d.entries) ? d.entries : [];
+              renderLeaderboard(gameId, sledLeaderboard, sledLastSubmittedId);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function qualifiesForTop10(score) {
+        if (!score || score <= 0) return false;
+        if (sledLeaderboard.length < 10) return true;
+        return score > (parseInt(sledLeaderboard[sledLeaderboard.length - 1].score, 10) || 0);
+      }
+
+      function openLeaderboardModal(score) {
+        const bd = document.getElementById('sledLbModalBackdrop');
+        const sc = document.getElementById('sledLbAchievedScore');
+        const inp = document.getElementById('sledLbNickInput');
+        const msg = document.getElementById('sledLbMsg');
+        const btn = document.getElementById('sledLbSubmitBtn');
+        if (!bd) return;
+        sledPendingScore = score;
+        if (sc) sc.textContent = score.toLocaleString();
+        if (inp) { inp.value = ''; }
+        if (msg) { msg.textContent = ''; msg.className = 'sled-lb-msg'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Score'; }
+        bd.classList.add('active');
+        setTimeout(() => { if (inp) inp.focus(); }, 60);
+      }
+
+      function closeLeaderboardModal() {
+        const bd = document.getElementById('sledLbModalBackdrop');
+        if (bd) bd.classList.remove('active');
+      }
+
+      async function finishGame(victory) {
         running = false;
         if (animId) cancelAnimationFrame(animId);
-        saveBestScore(state.score);
-        const rank = state.score >= 3000 ? 'S' : state.score >= 1800 ? 'A' : state.score >= 900 ? 'B' : 'C';
+        const finalScore = state.score;
+        saveBestScore(finalScore);
+        const rank = finalScore >= 3000 ? 'S' : finalScore >= 1800 ? 'A' : finalScore >= 900 ? 'B' : 'C';
         oTitle.textContent = victory ? ('VICTORY! RANK ' + rank) : ('SIGNAL LOST — RANK ' + rank);
         oQuip.textContent = victory
-          ? '"Adequate holiday performance. Cake may or may not be included in your severance package." — Score: ' + state.score + ' | Secrets: ' + state.secrets
-          : '"Your sleigh has been recycled into turrets. Happy holidays." — Sector ' + state.sector + '/3 | Score: ' + state.score;
+          ? '"Adequate holiday performance. Cake may or may not be included in your severance package." — Score: ' + finalScore + ' | Secrets: ' + state.secrets
+          : '"Your sleigh has been recycled into turrets. Happy holidays." — Sector ' + state.sector + '/3 | Score: ' + finalScore;
         startBtn.textContent = '↻ Play Again';
         overlay.classList.remove('hidden');
         if (victory) {
           [523, 659, 784, 1046].forEach((f, idx) => setTimeout(() => playTone(f, 0.22, 'triangle', 0.09), idx * 120));
         } else {
           playTone(220, 0.4, 'sawtooth', 0.08, -130);
+        }
+        await loadLeaderboard('sector17-sled');
+        if (qualifiesForTop10(finalScore)) {
+          openLeaderboardModal(finalScore);
         }
       }
 
@@ -11567,7 +11853,52 @@
         canvas.addEventListener('pointerdown', (e) => { moveToPointer(e.clientX); firePulse(); });
       }
 
+      const lbForm = document.getElementById('sledLbForm');
+      const lbSkipBtn = document.getElementById('sledLbSkipBtn');
+      const lbBd = document.getElementById('sledLbModalBackdrop');
+      if (lbSkipBtn) lbSkipBtn.addEventListener('click', closeLeaderboardModal);
+      if (lbBd) lbBd.addEventListener('click', (e) => { if (e.target === lbBd) closeLeaderboardModal(); });
+      if (lbForm) {
+        lbForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('sledLbNickInput');
+          const msg = document.getElementById('sledLbMsg');
+          const btn = document.getElementById('sledLbSubmitBtn');
+          const nick = (inp ? inp.value : '').trim().replace(/\s+/g, ' ');
+          if (nick.length < 2 || nick.length > 18) {
+            if (msg) { msg.textContent = 'Nickname must be 2–18 characters.'; msg.className = 'sled-lb-msg error'; }
+            return;
+          }
+          if (!/^[\p{L}\p{N} _.\-]+$/u.test(nick)) {
+            if (msg) { msg.textContent = 'Only letters, numbers, spaces, -, ., _ allowed.'; msg.className = 'sled-lb-msg error'; }
+            return;
+          }
+          if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+          if (msg) { msg.textContent = ''; msg.className = 'sled-lb-msg'; }
+          try {
+            const res = await fetch('/api/minigames/leaderboard', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ game: 'sector17-sled', nickname: nick, score: sledPendingScore })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+              throw new Error(data.error || 'Could not save score.');
+            }
+            sledLeaderboard = Array.isArray(data.entries) ? data.entries : [];
+            sledLastSubmittedId = data.entryId || null;
+            renderLeaderboard('sector17-sled', sledLeaderboard, sledLastSubmittedId);
+            if (msg) { msg.textContent = '✓ Score recorded in the Hall of Fame!'; msg.className = 'sled-lb-msg success'; }
+            setTimeout(closeLeaderboardModal, 900);
+          } catch (err) {
+            if (msg) { msg.textContent = err.message || 'Submission failed.'; msg.className = 'sled-lb-msg error'; }
+            if (btn) { btn.disabled = false; btn.textContent = 'Submit Score'; }
+          }
+        });
+      }
+
       loadBestScore();
+      loadLeaderboard('sector17-sled');
       initPreviewCanvas();
       window.renderMiniGamesArchive();
     })();
