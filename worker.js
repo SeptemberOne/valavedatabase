@@ -2518,10 +2518,10 @@ export default {
     }
 
     // 6.8 TIMELINE & COMICS ROUTE SUPPORT (/timeline, /comics)
-    if (pathname === '/comics' || pathname === '/comics/') {
+    if (pathname === '/comics' || pathname === '/comics/' || pathname.startsWith('/comics/')) {
       if (env && env.ASSETS) {
-        const comicsUrl = new URL('/comics', request.url);
-        return env.ASSETS.fetch(new Request(comicsUrl, request));
+        const indexUrl = new URL('/', request.url);
+        return env.ASSETS.fetch(new Request(indexUrl, request));
       }
     }
 
