@@ -699,6 +699,73 @@ export default {
       });
     }
 
+    // 3b. MULTI-GAME HIGH SCORE API (/api/minigames/highscore?game=<id>)
+    if (pathname === '/api/minigames/highscore') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      const gameParam = (url.searchParams.get('game') || 'sector17-sled').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'sector17-sled';
+      if (request.method === 'GET') {
+        try {
+          let map = {};
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('minigame_highscores');
+            if (raw) { try { map = JSON.parse(raw) || {}; } catch (_) {} }
+          }
+          return new Response(JSON.stringify({ game: gameParam, highscore: parseInt(map[gameParam], 10) || 0 }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to read highscore', game: gameParam, highscore: 0 }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+      if (request.method === 'POST') {
+        try {
+          const body = await request.json();
+          const gameId = (String(body.game || gameParam)).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'sector17-sled';
+          const score = parseInt(body.score, 10);
+          if (isNaN(score) || score < 0 || score > 2000000) {
+            return new Response(JSON.stringify({ error: 'Invalid score value' }), {
+              status: 400,
+              headers: JSON_HEADERS
+            });
+          }
+          let map = {};
+          if (env && env.NEWS_KV) {
+            const raw = await env.NEWS_KV.get('minigame_highscores');
+            if (raw) { try { map = JSON.parse(raw) || {}; } catch (_) {} }
+          }
+          let currentBest = parseInt(map[gameId], 10) || 0;
+          let isNewRecord = false;
+          if (score > currentBest) {
+            currentBest = score;
+            map[gameId] = currentBest;
+            isNewRecord = true;
+            if (env && env.NEWS_KV) {
+              await env.NEWS_KV.put('minigame_highscores', JSON.stringify(map));
+            }
+          }
+          return new Response(JSON.stringify({ success: true, game: gameId, highscore: currentBest, isNewRecord }), {
+            status: 200,
+            headers: JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: 'Failed to save highscore' }), {
+            status: 500,
+            headers: JSON_HEADERS
+          });
+        }
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
     // 4. VISITORS API ENDPOINTS (/api/visitors)
     if (pathname === '/api/visitors') {
       if (request.method === 'OPTIONS') {
@@ -3081,7 +3148,14 @@ export default {
       }
     }
 
-    // 6.8 TIMELINE, COMICS & SOUNDTRACKS ROUTE SUPPORT (/timeline, /comics, /soundtracks)
+    // 6.8 TIMELINE, COMICS, SOUNDTRACKS & MINIGAMES ROUTE SUPPORT
+    if (pathname === '/minigames' || pathname === '/minigames/' || pathname.startsWith('/minigames/')) {
+      if (env && env.ASSETS) {
+        const indexUrl = new URL('/', request.url);
+        return env.ASSETS.fetch(new Request(indexUrl, request));
+      }
+    }
+
     if (pathname === '/soundtracks' || pathname === '/soundtracks/' || pathname.startsWith('/soundtracks/')) {
       if (env && env.ASSETS) {
         const indexUrl = new URL('/', request.url);
