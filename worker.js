@@ -1935,6 +1935,308 @@ export default {
       });
     }
 
+    // 6.5e2 ADMIN COMICS MULTIPART R2 UPLOAD (/api/admin/comics/multipart/*)
+    if (pathname.startsWith('/api/admin/comics/multipart/')) {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV || !env.COMICS_BUCKET) {
+        return new Response(JSON.stringify({ error: 'Comics storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (pathname === '/api/admin/comics/multipart/start') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const isReplace = Boolean(body.isReplace);
+        const originalName = String(body.filename || '').trim();
+        const archiveSize = Number(body.size) || 0;
+        const ext = sanitizeComicFileExt(originalName);
+        if (!ext) {
+          return new Response(JSON.stringify({ error: 'Only .cbz and .cbr comic archives are supported.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (archiveSize <= 0 || archiveSize > 512 * 1024 * 1024) {
+          return new Response(JSON.stringify({ error: 'Archive size must be between 1 byte and 512 MB.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const comics = await getComicsLibrary(env);
+        let existingComic = null;
+        if (isReplace) {
+          const targetId = String(body.id || '').trim();
+          existingComic = comics.find((c) => c && c.id === targetId) || null;
+          if (!existingComic) {
+            return new Response(JSON.stringify({ error: 'Comic not found.' }), {
+              status: 404,
+              headers: ADMIN_JSON_HEADERS
+            });
+          }
+        }
+
+        const now = Date.now();
+        const id = isReplace ? existingComic.id : `comic-${now}-${Math.random().toString(36).slice(2, 8)}`;
+        const rawTitle = String(body.title || '').trim();
+        const rawCategory = String(body.category || '').trim();
+        const fallbackTitle = originalName.replace(/\.(cbz|cbr)$/i, '').trim() || id;
+        const finalTitle = (rawTitle || (existingComic ? existingComic.title : fallbackTitle)).slice(0, 160);
+        const finalCategory = (rawCategory || (existingComic ? existingComic.category : 'Valve')).slice(0, 64);
+
+        if (!isReplace) {
+          const normTitle = finalTitle.toLowerCase();
+          const normCat = finalCategory.toLowerCase();
+          const normFile = originalName.toLowerCase();
+          const duplicateComic = comics.find((c) => {
+            if (!c) return false;
+            const sameFile = c.filename && c.filename.toLowerCase() === normFile && c.size === archiveSize;
+            const sameTitleCat = c.title && c.title.toLowerCase() === normTitle && (c.category || 'Valve').toLowerCase() === normCat;
+            return sameFile || sameTitleCat;
+          });
+          if (duplicateComic) {
+            return new Response(JSON.stringify({
+              error: `Duplicate comic "${duplicateComic.title}" already exists in the library.`,
+              duplicate: true
+            }), {
+              status: 409,
+              headers: ADMIN_JSON_HEADERS
+            });
+          }
+        }
+
+        const archiveFileKey = `${id}-${now}.${ext}`;
+        const r2Key = `archives/${archiveFileKey}`;
+        const contentType = ext === 'cbz' ? 'application/vnd.comicbook+zip' : 'application/vnd.comicbook-rar';
+        const mpu = await env.COMICS_BUCKET.createMultipartUpload(r2Key, {
+          httpMetadata: { contentType },
+          customMetadata: { originalName }
+        });
+
+        return new Response(JSON.stringify({
+          success: true,
+          id,
+          uploadId: mpu.uploadId,
+          r2Key,
+          archiveFileKey,
+          format: ext,
+          title: finalTitle,
+          category: finalCategory
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (pathname === '/api/admin/comics/multipart/part') {
+        const key = (url.searchParams.get('key') || '').trim();
+        const uploadId = (url.searchParams.get('uploadId') || '').trim();
+        const partNumber = parseInt(url.searchParams.get('partNumber') || '0', 10);
+
+        if (!key.startsWith('archives/') || key.includes('..') || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+          return new Response(JSON.stringify({ error: 'Invalid multipart part parameters.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        try {
+          const chunkBuf = await request.arrayBuffer();
+          if (!chunkBuf || chunkBuf.byteLength === 0) {
+            return new Response(JSON.stringify({ error: 'Empty chunk payload.' }), {
+              status: 400,
+              headers: ADMIN_JSON_HEADERS
+            });
+          }
+          const mpu = env.COMICS_BUCKET.resumeMultipartUpload(key, uploadId);
+          const uploadedPart = await mpu.uploadPart(partNumber, chunkBuf);
+          return new Response(JSON.stringify({
+            success: true,
+            partNumber: uploadedPart.partNumber,
+            etag: uploadedPart.etag
+          }), {
+            status: 200,
+            headers: ADMIN_JSON_HEADERS
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ error: err && err.message ? err.message : 'Failed to upload chunk.' }), {
+            status: 500,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+      }
+
+      if (pathname === '/api/admin/comics/multipart/complete') {
+        let formData;
+        try {
+          formData = await request.formData();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid multipart completion form data.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const isReplace = String(formData.get('isReplace') || '') === 'true';
+        const id = String(formData.get('id') || '').trim();
+        const r2Key = String(formData.get('r2Key') || '').trim();
+        const archiveFileKey = String(formData.get('archiveFileKey') || '').trim();
+        const uploadId = String(formData.get('uploadId') || '').trim();
+        const originalName = String(formData.get('filename') || '').trim();
+        const archiveSize = Number(formData.get('size')) || 0;
+        const format = sanitizeComicFileExt(originalName);
+        const title = String(formData.get('title') || '').trim().slice(0, 160);
+        const category = (String(formData.get('category') || '').trim() || 'Valve').slice(0, 64);
+
+        let parts = [];
+        try {
+          parts = JSON.parse(String(formData.get('parts') || '[]'));
+        } catch (_) {}
+
+        if (!id || !r2Key.startsWith('archives/') || !archiveFileKey || !uploadId || !format || !Array.isArray(parts) || !parts.length) {
+          return new Response(JSON.stringify({ error: 'Missing required multipart completion fields.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        parts.sort((a, b) => a.partNumber - b.partNumber);
+        try {
+          const mpu = env.COMICS_BUCKET.resumeMultipartUpload(r2Key, uploadId);
+          await mpu.complete(parts);
+        } catch (err) {
+          return new Response(JSON.stringify({ error: err && err.message ? err.message : 'Failed to complete R2 multipart upload.' }), {
+            status: 500,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const comics = await getComicsLibrary(env);
+        let existingIndex = -1;
+        let existingComic = null;
+        if (isReplace) {
+          existingIndex = comics.findIndex((c) => c && c.id === id);
+          if (existingIndex !== -1) existingComic = comics[existingIndex];
+        }
+
+        const now = Date.now();
+        const fileUrl = `/api/comics/file/${encodeURIComponent(archiveFileKey)}`;
+        if (isReplace && existingComic && existingComic.r2Key && existingComic.r2Key !== r2Key) {
+          try { await env.COMICS_BUCKET.delete(existingComic.r2Key); } catch (_) {}
+        }
+
+        let coverKey = existingComic ? (existingComic.coverKey || '') : '';
+        let coverUrl = existingComic ? (existingComic.coverUrl || '') : '';
+        const coverFile = formData.get('cover');
+        if (coverFile && typeof coverFile !== 'string' && coverFile.size > 0) {
+          const covMeta = sanitizeCoverExt(coverFile.name, coverFile.type);
+          if (covMeta && coverFile.size <= 10 * 1024 * 1024) {
+            const nextCoverFileKey = `${id}-${now}.${covMeta.ext}`;
+            const nextCoverKey = `covers/${nextCoverFileKey}`;
+            const coverBuf = await coverFile.arrayBuffer();
+            await env.COMICS_BUCKET.put(nextCoverKey, coverBuf, {
+              httpMetadata: { contentType: covMeta.contentType }
+            });
+            if (isReplace && existingComic && existingComic.coverKey && existingComic.coverKey !== nextCoverKey) {
+              try { await env.COMICS_BUCKET.delete(existingComic.coverKey); } catch (_) {}
+            }
+            coverKey = nextCoverKey;
+            coverUrl = `/api/comics/cover/${encodeURIComponent(nextCoverFileKey)}`;
+          }
+        }
+
+        const savedComic = (isReplace && existingComic)
+          ? {
+              ...existingComic,
+              title: title || existingComic.title,
+              category,
+              format,
+              filename: originalName,
+              size: archiveSize,
+              r2Key,
+              fileUrl,
+              coverKey,
+              coverUrl,
+              updatedAt: now
+            }
+          : {
+              id,
+              title: title || originalName.replace(/\.(cbz|cbr)$/i, '').trim() || id,
+              category,
+              format,
+              filename: originalName,
+              size: archiveSize,
+              r2Key,
+              fileUrl,
+              coverKey,
+              coverUrl,
+              order: comics.length,
+              createdAt: now,
+              updatedAt: now
+            };
+
+        const nextComics = [...comics];
+        if (isReplace && existingIndex !== -1) {
+          nextComics[existingIndex] = savedComic;
+        } else {
+          nextComics.push(savedComic);
+        }
+        await env.NEWS_KV.put('comics_library', JSON.stringify(nextComics));
+
+        return new Response(JSON.stringify({
+          success: true,
+          comic: savedComic,
+          comics: sortComicsList(nextComics)
+        }), {
+          status: isReplace ? 200 : 201,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (pathname === '/api/admin/comics/multipart/abort') {
+        let body = {};
+        try { body = await request.json(); } catch (_) {}
+        const r2Key = String(body.r2Key || '').trim();
+        const uploadId = String(body.uploadId || '').trim();
+        if (r2Key.startsWith('archives/') && uploadId) {
+          try {
+            await env.COMICS_BUCKET.resumeMultipartUpload(r2Key, uploadId).abort();
+          } catch (_) {}
+        }
+        return new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Not Found' }), {
+        status: 404,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
     // 6.5f PUBLIC SOUNDTRACKS API & R2 STREAMING (/api/soundtracks, /file/*, /cover/*, /archive/*)
     if (pathname === '/api/soundtracks') {
       if (request.method === 'OPTIONS') {

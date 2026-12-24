@@ -3069,9 +3069,8 @@
         let firstImageBlob = null;
 
         try {
-          const buf = await file.arrayBuffer();
           if (lower.endsWith('.cbz') && window.JSZip) {
-            const zip = await window.JSZip.loadAsync(buf);
+            const zip = await window.JSZip.loadAsync(file);
             const names = Object.keys(zip.files)
               .filter((n) => !zip.files[n].dir && imgExtRe.test(n) && !n.includes('__MACOSX/'))
               .sort(natural);
@@ -3080,6 +3079,7 @@
               firstImageBlob = new Blob([u8], { type: 'image/jpeg' });
             }
           } else if (lower.endsWith('.cbr')) {
+            const buf = await file.arrayBuffer();
             const [mod, wasmBuf] = await Promise.all([
               import('https://esm.sh/node-unrar-js@2.0.2'),
               fetch('https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/esm/js/unrar.wasm').then((r) => r.arrayBuffer())
@@ -3129,7 +3129,7 @@
           xhr.withCredentials = true;
           xhr.upload.addEventListener('progress', (e) => {
             if (e.lengthComputable && onProgress) {
-              onProgress(Math.round((e.loaded / e.total) * 100));
+              onProgress(Math.round((e.loaded / e.total) * 100), e.loaded, e.total);
             }
           });
           xhr.addEventListener('load', () => {
@@ -3149,6 +3149,185 @@
           xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
           xhr.send(formData);
         });
+      }
+
+      const COMIC_CHUNK_SIZE = 8 * 1024 * 1024; // 8 MiB (R2 min part size is 5 MiB; well below 100 MB Worker limit)
+
+      function uploadChunkWithProgress(url, blob, onProgress) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', url, true);
+          xhr.withCredentials = true;
+          xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable && onProgress) {
+              onProgress(e.loaded, e.total);
+            }
+          });
+          xhr.addEventListener('load', () => {
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+            if (xhr.status === 401) {
+              window.location.replace('/admin');
+              reject(new Error('Unauthorized'));
+              return;
+            }
+            if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+              resolve(data);
+            } else {
+              const err = new Error(data.error || `Chunk upload failed (${xhr.status})`);
+              err.status = xhr.status;
+              reject(err);
+            }
+          });
+          xhr.addEventListener('error', () => reject(new Error('Network error during chunk upload')));
+          xhr.send(blob);
+        });
+      }
+
+      async function uploadComicUnified({ file, coverFile, title, category, isReplace = false, id = '', onProgress }) {
+        const useMultipart = file && file.size > COMIC_CHUNK_SIZE;
+        if (!useMultipart) {
+          const formData = new FormData();
+          if (isReplace && id) formData.append('id', id);
+          formData.append('title', title);
+          formData.append('category', category);
+          if (file) formData.append('file', file);
+          if (coverFile) formData.append('cover', coverFile);
+
+          const totalBytes = file ? file.size : (coverFile ? coverFile.size : 0);
+          return uploadFormWithProgress(
+            isReplace ? '/api/admin/comics/replace' : '/api/admin/comics/upload',
+            formData,
+            (pct, loaded, total) => {
+              if (onProgress) {
+                onProgress({
+                  pct,
+                  loaded: Math.min(loaded, totalBytes || total),
+                  total: totalBytes || total,
+                  label: `Uploading (${formatComicBytes(Math.min(loaded, totalBytes || total))} / ${formatComicBytes(totalBytes || total)})`
+                });
+              }
+            }
+          );
+        }
+
+        // Multipart R2 upload for large archives (> 8 MiB)
+        const startRes = await fetch('/api/admin/comics/multipart/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            filename: file.name,
+            size: file.size,
+            title,
+            category,
+            isReplace,
+            id
+          })
+        });
+        if (startRes.status === 401) {
+          window.location.replace('/admin');
+          throw new Error('Unauthorized');
+        }
+        const startData = await startRes.json().catch(() => ({}));
+        if (!startRes.ok || !startData.success) {
+          throw new Error(startData.error || `Failed to start multipart upload (${startRes.status})`);
+        }
+
+        const totalParts = Math.ceil(file.size / COMIC_CHUNK_SIZE);
+        const uploadedParts = [];
+        let completedBytes = 0;
+
+        try {
+          for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+            const start = (partNumber - 1) * COMIC_CHUNK_SIZE;
+            const end = Math.min(start + COMIC_CHUNK_SIZE, file.size);
+            const chunk = file.slice(start, end);
+            const partUrl = `/api/admin/comics/multipart/part?key=${encodeURIComponent(startData.r2Key)}&uploadId=${encodeURIComponent(startData.uploadId)}&partNumber=${partNumber}`;
+
+            let partResult = null;
+            let lastErr = null;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                partResult = await uploadChunkWithProgress(partUrl, chunk, (chunkLoaded) => {
+                  const totalLoaded = Math.min(file.size, completedBytes + chunkLoaded);
+                  const pct = Math.min(99, Math.round((totalLoaded / file.size) * 100));
+                  if (onProgress) {
+                    onProgress({
+                      pct,
+                      loaded: totalLoaded,
+                      total: file.size,
+                      label: `Part ${partNumber}/${totalParts} (${formatComicBytes(totalLoaded)} / ${formatComicBytes(file.size)})`
+                    });
+                  }
+                });
+                break;
+              } catch (err) {
+                lastErr = err;
+                if (err.message === 'Unauthorized' || attempt === 3) throw err;
+                await new Promise((r) => setTimeout(r, attempt * 1000));
+              }
+            }
+            if (!partResult) throw lastErr || new Error(`Part ${partNumber} failed`);
+
+            uploadedParts.push({ partNumber: partResult.partNumber, etag: partResult.etag });
+            completedBytes = end;
+          }
+
+          if (onProgress) {
+            onProgress({
+              pct: 99,
+              loaded: file.size,
+              total: file.size,
+              label: `Finalizing archive (${formatComicBytes(file.size)})...`
+            });
+          }
+
+          const completeFd = new FormData();
+          completeFd.append('isReplace', isReplace ? 'true' : 'false');
+          completeFd.append('id', startData.id);
+          completeFd.append('r2Key', startData.r2Key);
+          completeFd.append('archiveFileKey', startData.archiveFileKey);
+          completeFd.append('uploadId', startData.uploadId);
+          completeFd.append('filename', file.name);
+          completeFd.append('size', String(file.size));
+          completeFd.append('title', title);
+          completeFd.append('category', category);
+          completeFd.append('parts', JSON.stringify(uploadedParts));
+          if (coverFile) completeFd.append('cover', coverFile);
+
+          const compRes = await fetch('/api/admin/comics/multipart/complete', {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: completeFd
+          });
+          if (compRes.status === 401) {
+            window.location.replace('/admin');
+            throw new Error('Unauthorized');
+          }
+          const compData = await compRes.json().catch(() => ({}));
+          if (!compRes.ok || !compData.success) {
+            throw new Error(compData.error || `Failed to finalize upload (${compRes.status})`);
+          }
+          if (onProgress) {
+            onProgress({
+              pct: 100,
+              loaded: file.size,
+              total: file.size,
+              label: `Complete (${formatComicBytes(file.size)} / ${formatComicBytes(file.size)})`
+            });
+          }
+          return compData;
+        } catch (err) {
+          fetch('/api/admin/comics/multipart/abort', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ r2Key: startData.r2Key, uploadId: startData.uploadId })
+          }).catch(() => {});
+          throw err;
+        }
       }
 
       function renderComicsTable() {
@@ -3216,11 +3395,6 @@
         comicUploadProgressLabel.textContent = 'Generating cover preview...';
 
         try {
-          const formData = new FormData();
-          formData.append('title', title);
-          formData.append('category', category);
-          formData.append('file', file);
-
           let coverFile = comicCoverInput.files && comicCoverInput.files[0];
           if (!coverFile) {
             const autoCover = await generateCoverBlobFromComic(file);
@@ -3228,14 +3402,20 @@
               coverFile = new File([autoCover], 'cover.jpg', { type: 'image/jpeg' });
             }
           }
-          if (coverFile) formData.append('cover', coverFile);
 
-          comicUploadProgressLabel.textContent = 'Uploading comic archive...';
+          comicUploadProgressLabel.textContent = `Uploading comic archive (0 B / ${formatComicBytes(file.size)})...`;
           comicUploadBtn.textContent = 'Uploading...';
 
-          const data = await uploadFormWithProgress('/api/admin/comics/upload', formData, (pct) => {
-            comicUploadProgressBar.style.width = `${pct}%`;
-            comicUploadProgressPct.textContent = `${pct}%`;
+          const data = await uploadComicUnified({
+            file,
+            coverFile,
+            title,
+            category,
+            onProgress: ({ pct, label }) => {
+              comicUploadProgressBar.style.width = `${pct}%`;
+              comicUploadProgressPct.textContent = `${pct}%`;
+              if (label) comicUploadProgressLabel.textContent = label;
+            }
           });
           currentComics = Array.isArray(data.comics) ? data.comics : [];
           renderComicsTable();
@@ -3318,26 +3498,29 @@
         saveEditComicBtn.textContent = 'Saving...';
         try {
           if (newArchive || newCover) {
-            const formData = new FormData();
-            formData.append('id', id);
-            formData.append('title', title);
-            formData.append('category', category);
-            if (newArchive) formData.append('file', newArchive);
             let coverToSend = newCover;
             if (!coverToSend && newArchive) {
               const autoCover = await generateCoverBlobFromComic(newArchive);
               if (autoCover) coverToSend = new File([autoCover], 'cover.jpg', { type: 'image/jpeg' });
             }
-            if (coverToSend) formData.append('cover', coverToSend);
 
             editComicProgressWrap.style.display = 'flex';
             editComicProgressBar.style.width = '0%';
             editComicProgressPct.textContent = '0%';
             editComicProgressLabel.textContent = 'Uploading replacement file...';
 
-            const data = await uploadFormWithProgress('/api/admin/comics/replace', formData, (pct) => {
-              editComicProgressBar.style.width = `${pct}%`;
-              editComicProgressPct.textContent = `${pct}%`;
+            const data = await uploadComicUnified({
+              file: newArchive || null,
+              coverFile: coverToSend || null,
+              title,
+              category,
+              isReplace: true,
+              id,
+              onProgress: ({ pct, label }) => {
+                editComicProgressBar.style.width = `${pct}%`;
+                editComicProgressPct.textContent = `${pct}%`;
+                if (label) editComicProgressLabel.textContent = label;
+              }
             });
             currentComics = Array.isArray(data.comics) ? data.comics : [];
           } else {
@@ -3679,23 +3862,22 @@
           updateBatchRowUI(item);
 
           try {
-            const formData = new FormData();
-            formData.append('title', cleanTitle);
-            formData.append('category', cleanCategory);
-            formData.append('file', item.file);
-
             const autoCover = await generateCoverBlobFromComic(item.file);
-            if (autoCover) {
-              formData.append('cover', new File([autoCover], 'cover.jpg', { type: 'image/jpeg' }));
-            }
+            const coverFile = autoCover ? new File([autoCover], 'cover.jpg', { type: 'image/jpeg' }) : null;
 
-            item.statusText = 'Uploading 0%';
+            item.statusText = `0% (0 B / ${formatComicBytes(item.file.size)})`;
             updateBatchRowUI(item);
 
-            const data = await uploadFormWithProgress('/api/admin/comics/upload', formData, (pct) => {
-              item.progress = Math.max(10, pct);
-              item.statusText = `Uploading ${pct}%`;
-              updateBatchRowUI(item);
+            const data = await uploadComicUnified({
+              file: item.file,
+              coverFile,
+              title: cleanTitle,
+              category: cleanCategory,
+              onProgress: ({ pct, loaded, total }) => {
+                item.progress = Math.max(5, pct);
+                item.statusText = `${pct}% (${formatComicBytes(loaded)} / ${formatComicBytes(total)})`;
+                updateBatchRowUI(item);
+              }
             });
 
             currentComics = Array.isArray(data.comics) ? data.comics : currentComics;
