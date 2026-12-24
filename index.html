@@ -3097,12 +3097,12 @@
   <!-- HUD Telemetry Bar -->
   <div class="hud-ticker">
     <div class="hud-actions hud-actions-left">
-      <button class="hud-btn hud-btn-timeline" id="timelineHeaderBtn" onclick="toggleMainMode()" title="Interaktív Valve Idővonal (1996–2026)">
+      <button class="hud-btn hud-btn-timeline" id="timelineHeaderBtn" onclick="toggleMainMode()" title="Interaktív Valve Idővonal">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;">
           <circle cx="12" cy="12" r="10"></circle>
           <polyline points="12 6 12 12 16 14"></polyline>
         </svg>
-        <span id="timelineHeaderBtnText">Valve Idővonal (1996–2026)</span>
+        <span id="timelineHeaderBtnText">Valve Idővonal</span>
       </button>
       <a href="/comics" class="hud-btn hud-btn-timeline" id="comicsHeaderBtn" onclick="switchMainMode('comics', true); return false;" style="text-decoration:none;" title="Comics Library &amp; CBZ/CBR Reader">
         <span>📚</span> <span id="comicsHeaderBtnText">Képregények</span>
@@ -4785,7 +4785,7 @@
         footerSnow: "Hóesés Ki/Be",
         timelineTabTitle: "Interaktív Valve Történelem Idővonal (1996–2026)",
         timelineArchiveTabTitle: "Fájl Archívum & Letöltések",
-        timelineHeaderBtn: "Valve Idővonal (1996–2026)",
+        timelineHeaderBtn: "Valve Idővonal",
         timelineHeaderBtnArchive: "⬅ Fájl Archívum",
         timelineBackBtn: "⬅ Vissza a Fájlokhoz",
         timelineTitle: "Valve Történelem Idővonal",
@@ -4934,7 +4934,7 @@
         footerSnow: "Snowfall On/Off",
         timelineTabTitle: "Interactive Valve History Timeline (1996–2026)",
         timelineArchiveTabTitle: "File Archive & Downloads",
-        timelineHeaderBtn: "Valve Timeline (1996–2026)",
+        timelineHeaderBtn: "Valve Timeline",
         timelineHeaderBtnArchive: "⬅ File Archive",
         timelineBackBtn: "⬅ Back to Files",
         timelineTitle: "Valve History Chronicle",
@@ -5238,7 +5238,7 @@
       if (tlHeaderBtn) {
         tlHeaderBtn.textContent = currentMainMode === 'timeline'
           ? (t.timelineHeaderBtnArchive || (currentLang === 'en' ? '⬅ File Archive' : '⬅ Fájl Archívum'))
-          : (t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline (1996–2026)' : 'Valve Idővonal (1996–2026)'));
+          : (t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline' : 'Valve Idővonal'));
       }
 
       const tlBackBtn = document.getElementById('timelineBackBtnText');
@@ -9168,10 +9168,10 @@
         if (layoutGrid) layoutGrid.classList.add('comics-mode-active');
         if (tlHeaderBtn) {
           tlHeaderBtn.classList.remove('active');
-          tlHeaderBtn.title = currentLang === 'en' ? 'Interactive Valve Timeline (1996–2026)' : 'Interaktív Valve Idővonal (1996–2026)';
+          tlHeaderBtn.title = currentLang === 'en' ? 'Interactive Valve Timeline' : 'Interaktív Valve Idővonal';
         }
         if (tlHeaderBtnText) {
-          tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline (1996–2026)' : 'Valve Idővonal (1996–2026)');
+          tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline' : 'Valve Idővonal');
         }
         if (comicsHeaderBtn) comicsHeaderBtn.classList.add('active');
 
@@ -9211,10 +9211,10 @@
         if (timelineSec) timelineSec.classList.remove('active');
         if (tlHeaderBtn) {
           tlHeaderBtn.classList.remove('active');
-          tlHeaderBtn.title = currentLang === 'en' ? 'Interactive Valve Timeline (1996–2026)' : 'Interaktív Valve Idővonal (1996–2026)';
+          tlHeaderBtn.title = currentLang === 'en' ? 'Interactive Valve Timeline' : 'Interaktív Valve Idővonal';
         }
         if (tlHeaderBtnText) {
-          tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline (1996–2026)' : 'Valve Idővonal (1996–2026)');
+          tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline' : 'Valve Idővonal');
         }
 
         if (pushUrl && (location.pathname.startsWith('/timeline') || location.pathname.startsWith('/comics'))) {
