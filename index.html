@@ -8929,6 +8929,18 @@
       }
     }
 
+    window.stopBackgroundMusicForSoundtrack = function () {
+      musicUserPaused = true;
+      const bg = document.getElementById('bgMusicPlayer') || bgAudio;
+      if (bg) {
+        try {
+          bg.pause();
+          bg.currentTime = 0;
+        } catch (_) {}
+      }
+      setMusicState(false, false);
+    };
+
     function setMusicState(active, notify = false) {
       musicActive = !!active;
       const btn = document.getElementById('musicToggleBtn');
@@ -10462,7 +10474,12 @@
 
         if (player) {
           player.volume = 0.8;
-          player.addEventListener('play', updateNowPlaying);
+          player.addEventListener('play', () => {
+            if (typeof window.stopBackgroundMusicForSoundtrack === 'function') {
+              window.stopBackgroundMusicForSoundtrack();
+            }
+            updateNowPlaying();
+          });
           player.addEventListener('pause', updateNowPlaying);
           player.addEventListener('timeupdate', () => {
             if (elap) elap.textContent = fmtTime(player.currentTime);
