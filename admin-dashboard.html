@@ -3384,23 +3384,25 @@
       }
 
       function detectComicCategory(file) {
-        const hay = `${file.webkitRelativePath || ''} ${file.name || ''}`.toLowerCase();
-        if (/\b(half[-_\s]?life|hl1|hl2|black[\s_-]?mesa|opposing[\s_-]?force|blue[\s_-]?shift|alyx|gordon|lambda)\b/i.test(hay)) {
+        const hay = `${file.webkitRelativePath || ''} ${file.name || ''}`
+          .toLowerCase()
+          .replace(/[_\-.\/\\]+/g, ' ');
+        if (/\b(half\s+life|hl1|hl2|black\s+mesa|opposing\s+force|blue\s+shift|alyx|gordon|lambda)\b/i.test(hay)) {
           return 'Half-Life';
         }
-        if (/\b(portal|aperture|glados|chell|lab[\s_-]?rat|turret)\b/i.test(hay)) {
+        if (/\b(portal|aperture|glados|chell|lab\s+rat|turret)\b/i.test(hay)) {
           return 'Portal';
         }
-        if (/\b(team[\s_-]?fortress|tf2|tfc|saxton|heavy|medic|pyro|spy|scout|soldier|engineer|demoman|sniper)\b/i.test(hay)) {
+        if (/\b(team\s+fortress|tf2|tfc|saxton|heavy|medic|pyro|spy|scout|soldier|engineer|demoman|sniper)\b/i.test(hay)) {
           return 'Team Fortress';
         }
-        if (/\b(left[\s_-]?4[\s_-]?dead|l4d|l4d2|sacrifice)\b/i.test(hay)) {
+        if (/\b(left\s+4\s+dead|l4d|l4d2|sacrifice)\b/i.test(hay)) {
           return 'Left 4 Dead';
         }
-        if (/\b(counter[-_\s]?strike|csgo|cs2|cs1\.?6|condition[\s_-]?zero)\b/i.test(hay)) {
+        if (/\b(counter\s+strike|csgo|cs2|cs1\s+6|condition\s+zero)\b/i.test(hay)) {
           return 'Counter-Strike';
         }
-        if (/\b(dota[\s_-]?2?|dragon[\s_-]?knight)\b/i.test(hay)) {
+        if (/\b(dota(\s+2)?|dragon\s+knight)\b/i.test(hay)) {
           return 'Dota 2';
         }
         if (/\bdeadlock\b/i.test(hay)) {
