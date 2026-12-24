@@ -1176,6 +1176,55 @@
             </tbody>
           </table>
         </div>
+
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:26px 0;" />
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <div class="panel-section-title" style="font-size:0.95rem;">🔒 Private Imported Soundtrack Archive (Admin Only)</div>
+              <div class="panel-section-subtitle">Stored in R2 under <code>soundtracks/private/</code>. Not accessible via public URLs or public APIs.</div>
+            </div>
+            <div class="count-chip">
+              Private Tracks: <strong id="privStTotalCount">0</strong>
+            </div>
+          </div>
+
+          <div id="privStDuplicateBanner" style="display:none;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);color:#fcd34d;padding:10px 14px;border-radius:8px;font-size:0.82rem;margin-bottom:12px;"></div>
+
+          <div class="form-grid-2" style="margin-bottom:12px;">
+            <div class="form-field">
+              <label for="privStGameFilter">Filter by Game</label>
+              <select id="privStGameFilter" class="form-control">
+                <option value="all">All Games</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="privStSearchInput">Search Private Archive</label>
+              <input type="search" id="privStSearchInput" class="form-control" placeholder="Search album, track title, or filename..." />
+            </div>
+          </div>
+
+          <div class="feedback-msg" id="privStFeedback" role="status" aria-live="polite"></div>
+
+          <div class="table-wrap" style="max-height:520px;overflow-y:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Public?</th>
+                  <th>Game / Album</th>
+                  <th>#</th>
+                  <th>Track Title</th>
+                  <th>Size</th>
+                  <th>Admin Preview</th>
+                </tr>
+              </thead>
+              <tbody id="adminPrivSoundtracksBody">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Loading private soundtrack archive...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -3435,11 +3484,105 @@
         }
       });
 
+      // Private Imported Soundtrack Collection (Admin Only)
+      const privStTotalCount = document.getElementById('privStTotalCount');
+      const privStDuplicateBanner = document.getElementById('privStDuplicateBanner');
+      const privStGameFilter = document.getElementById('privStGameFilter');
+      const privStSearchInput = document.getElementById('privStSearchInput');
+      const privStFeedback = document.getElementById('privStFeedback');
+      const adminPrivSoundtracksBody = document.getElementById('adminPrivSoundtracksBody');
+      let privateTracks = [];
+
+      function renderPrivateSoundtracks() {
+        privStTotalCount.textContent = String(privateTracks.length);
+        const gameVal = privStGameFilter.value || 'all';
+        const q = (privStSearchInput.value || '').trim().toLowerCase();
+        const filtered = privateTracks.filter((t) => {
+          if (gameVal !== 'all' && t.game !== gameVal) return false;
+          if (q) {
+            const hay = `${t.game || ''} ${t.album || ''} ${t.title || ''} ${t.filename || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        if (!privateTracks.length) {
+          adminPrivSoundtracksBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No private soundtrack tracks imported yet.</td></tr>';
+          return;
+        }
+        if (!filtered.length) {
+          adminPrivSoundtracksBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No tracks match the current filter.</td></tr>';
+          return;
+        }
+        const shown = filtered.slice(0, 250);
+        adminPrivSoundtracksBody.innerHTML = shown.map((t) => {
+          const relKey = String(t.r2Key || '').replace(/^soundtracks\/private\//, '');
+          const safeUrl = '/api/admin/soundtracks/private/file/' + relKey.split('/').map(encodeURIComponent).join('/');
+          const dupBadge = t.duplicateWarning ? ' <span class="system-badge" title="Duplicate folder detected">DUP</span>' : '';
+          return `
+            <tr>
+              <td style="text-align:center;vertical-align:middle;">
+                <input type="checkbox" data-priv-eligible="${escapeHtml(t.id)}" ${t.publicEligible ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;accent-color:var(--lambda-orange);" title="Mark eligible for public streaming" />
+              </td>
+              <td><span class="cat-pill">${escapeHtml(t.game || 'Valve')}</span><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">${escapeHtml(t.album || '')}${dupBadge}</div></td>
+              <td class="date-cell">${escapeHtml(String(t.trackNumber || ''))}</td>
+              <td class="title-cell">${escapeHtml(t.title || t.filename)}<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400;">${escapeHtml(t.filename || '')}</div></td>
+              <td class="date-cell">${escapeHtml(formatComicBytes(t.size))}</td>
+              <td><audio controls preload="none" src="${escapeHtml(safeUrl)}" style="height:32px;max-width:210px;"></audio></td>
+            </tr>
+          `;
+        }).join('') + (filtered.length > 250 ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:12px;">Showing first 250 of ${filtered.length} matching tracks. Use Game filter or Search to narrow down.</td></tr>` : '');
+      }
+
+      async function loadPrivateSoundtracks() {
+        try {
+          const res = await fetch('/api/admin/soundtracks/private', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed');
+          const data = await res.json();
+          privateTracks = Array.isArray(data.tracks) ? data.tracks : [];
+          const games = [...new Set(privateTracks.map((t) => t.game).filter(Boolean))].sort();
+          privStGameFilter.innerHTML = '<option value="all">All Games (' + privateTracks.length + ')</option>' +
+            games.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+          if (Array.isArray(data.duplicateFolders) && data.duplicateFolders.length) {
+            privStDuplicateBanner.style.display = 'block';
+            privStDuplicateBanner.innerHTML = '<strong>Duplicate folders preserved (not merged):</strong> ' +
+              data.duplicateFolders.map((d) => escapeHtml(d)).join(' | ');
+          }
+          renderPrivateSoundtracks();
+        } catch (_) {
+          adminPrivSoundtracksBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load private soundtrack archive.</td></tr>';
+        }
+      }
+
+      privStGameFilter.addEventListener('change', renderPrivateSoundtracks);
+      privStSearchInput.addEventListener('input', renderPrivateSoundtracks);
+      adminPrivSoundtracksBody.addEventListener('change', async (e) => {
+        const cb = e.target.closest('input[data-priv-eligible]');
+        if (!cb) return;
+        const id = cb.getAttribute('data-priv-eligible');
+        try {
+          const res = await fetch('/api/admin/soundtracks/private', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id, publicEligible: cb.checked })
+          });
+          if (!res.ok) throw new Error('Failed');
+          const target = privateTracks.find((x) => x && x.id === id);
+          if (target) target.publicEligible = cb.checked;
+          setFeedback(privStFeedback, `✓ Updated public eligibility flag (${cb.checked ? 'eligible' : 'private only'}).`, 'success');
+        } catch (_) {
+          cb.checked = !cb.checked;
+          setFeedback(privStFeedback, 'Could not update eligibility flag.', 'error');
+        }
+      });
+
       loadStats();
       loadSettings();
       loadMusicSettings();
       loadComics();
       loadSoundtracks();
+      loadPrivateSoundtracks();
       loadArchiveAndCategories();
     })();
   </script>

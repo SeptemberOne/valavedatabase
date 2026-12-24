@@ -133,6 +133,19 @@ async function getSoundtracksLibrary(env) {
   return [];
 }
 
+async function getPrivateSoundtracksLibrary(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('soundtracks_private_library');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.tracks)) return parsed;
+      }
+    } catch (_) {}
+  }
+  return { importedAt: null, summary: null, duplicateFolders: [], tracks: [], artworks: [] };
+}
+
 function sortSoundtracksList(tracks) {
   return [...tracks].sort((a, b) => {
     const ga = String(a.game || '').localeCompare(String(b.game || ''), undefined, { sensitivity: 'base' });
@@ -1938,6 +1951,129 @@ export default {
         tracks: sortSoundtracksList(nextList)
       }), {
         status: isReplace ? 200 : 201,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    // 6.5h ADMIN-ONLY PRIVATE SOUNDTRACKS COLLECTION (/api/admin/soundtracks/private*)
+    // Strictly protected by verifyAdminSession; never exposed publicly.
+    if (pathname.startsWith('/api/admin/soundtracks/private/file/')) {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Storage unavailable', { status: 503 });
+      }
+      const relKey = decodeURIComponent(url.pathname.slice('/api/admin/soundtracks/private/file/'.length));
+      if (!relKey || relKey.includes('..') || relKey.startsWith('/')) {
+        return new Response('Invalid file key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/private/${relKey}`,
+        request,
+        'audio/mpeg',
+        'private, no-store'
+      );
+    }
+
+    if (pathname.startsWith('/api/admin/soundtracks/private/cover/')) {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Storage unavailable', { status: 503 });
+      }
+      const relKey = decodeURIComponent(url.pathname.slice('/api/admin/soundtracks/private/cover/'.length));
+      if (!relKey || relKey.includes('..') || relKey.startsWith('/')) {
+        return new Response('Invalid cover key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/private/${relKey}`,
+        request,
+        'image/jpeg',
+        'private, max-age=3600'
+      );
+    }
+
+    if (pathname === '/api/admin/soundtracks/private') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const data = await getPrivateSoundtracksLibrary(env);
+        return new Response(JSON.stringify(data), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try { body = await request.json(); } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Track id is required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const data = await getPrivateSoundtracksLibrary(env);
+        const idx = data.tracks.findIndex((t) => t && t.id === id);
+        if (idx === -1) {
+          return new Response(JSON.stringify({ error: 'Private track not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const prev = data.tracks[idx];
+        const nextTrack = {
+          ...prev,
+          title: (typeof body.title === 'string' && body.title.trim()) ? body.title.trim().slice(0, 160) : prev.title,
+          game: (typeof body.game === 'string' && body.game.trim()) ? body.game.trim().slice(0, 100) : prev.game,
+          album: (typeof body.album === 'string' && body.album.trim()) ? body.album.trim().slice(0, 160) : prev.album,
+          artist: (typeof body.artist === 'string') ? body.artist.trim().slice(0, 120) : (prev.artist || ''),
+          publicEligible: typeof body.publicEligible === 'boolean' ? body.publicEligible : Boolean(prev.publicEligible),
+          notes: (typeof body.notes === 'string') ? body.notes.trim().slice(0, 300) : (prev.notes || ''),
+          updatedAt: Date.now()
+        };
+        const nextTracks = [...data.tracks];
+        nextTracks[idx] = nextTrack;
+        const nextData = { ...data, tracks: nextTracks, updatedAt: Date.now() };
+        await env.NEWS_KV.put('soundtracks_private_library', JSON.stringify(nextData));
+        return new Response(JSON.stringify({ success: true, track: nextTrack }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
         headers: ADMIN_JSON_HEADERS
       });
     }
