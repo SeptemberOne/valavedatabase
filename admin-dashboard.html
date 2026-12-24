@@ -1332,13 +1332,14 @@
               <label for="comicCategoryInput">Game / Category</label>
               <input type="text" id="comicCategoryInput" list="comicCategoryPresets" class="form-control" placeholder="e.g. Portal" required />
               <datalist id="comicCategoryPresets">
+                <option value="Artifact"></option>
+                <option value="Counter-Strike"></option>
+                <option value="Deadlock"></option>
+                <option value="Dota 2"></option>
                 <option value="Half-Life"></option>
+                <option value="Left 4 Dead"></option>
                 <option value="Portal"></option>
                 <option value="Team Fortress"></option>
-                <option value="Left 4 Dead"></option>
-                <option value="Counter-Strike"></option>
-                <option value="Dota 2"></option>
-                <option value="Deadlock"></option>
                 <option value="Valve"></option>
               </datalist>
             </div>
@@ -3570,6 +3571,9 @@
         const hay = `${file.webkitRelativePath || ''} ${file.name || ''}`
           .toLowerCase()
           .replace(/[_\-.\/\\]+/g, ' ');
+        if (/\bartifact\b/i.test(hay)) {
+          return 'Artifact';
+        }
         if (/\b(half\s+life|hl1|hl2|black\s+mesa|opposing\s+force|blue\s+shift|alyx|gordon|lambda)\b/i.test(hay)) {
           return 'Half-Life';
         }
@@ -3626,27 +3630,27 @@
 
       function getAllComicCategories() {
         const base = [
-          'Half-Life',
-          'Portal',
-          'Team Fortress',
-          'Left 4 Dead',
+          'Artifact',
           'Counter-Strike',
-          'Dota 2',
           'Deadlock',
-          'Valve'
+          'Dota 2',
+          'Half-Life',
+          'Left 4 Dead',
+          'Portal',
+          'Team Fortress'
         ];
         const set = new Set(base);
         currentComics.forEach((c) => {
-          if (c && c.category && String(c.category).trim()) {
-            set.add(String(c.category).trim());
-          }
+          const cat = c && c.category ? String(c.category).trim() : '';
+          if (cat && cat !== 'Valve') set.add(cat);
         });
         batchQueue.forEach((q) => {
-          if (q && q.category && String(q.category).trim()) {
-            set.add(String(q.category).trim());
-          }
+          const cat = q && q.category ? String(q.category).trim() : '';
+          if (cat && cat !== 'Valve') set.add(cat);
         });
-        return Array.from(set);
+        const sorted = Array.from(set).sort((a, b) => a.localeCompare(b));
+        sorted.push('Valve');
+        return sorted;
       }
 
       function renderBatchQueue() {
