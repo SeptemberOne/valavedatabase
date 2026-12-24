@@ -2520,7 +2520,7 @@ export default {
     // 6.8 TIMELINE & COMICS ROUTE SUPPORT (/timeline, /comics)
     if (pathname === '/comics' || pathname === '/comics/') {
       if (env && env.ASSETS) {
-        const comicsUrl = new URL('/comics.html', request.url);
+        const comicsUrl = new URL('/comics', request.url);
         return env.ASSETS.fetch(new Request(comicsUrl, request));
       }
     }
