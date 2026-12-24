@@ -9663,6 +9663,9 @@
 
       if (comicsSec) comicsSec.classList.remove('active');
       if (soundtracksSec) soundtracksSec.classList.remove('active');
+      if (mode !== 'soundtracks' && typeof window.stopSoundtrackPlayback === 'function') {
+        window.stopSoundtrackPlayback();
+      }
       if (layoutGrid) {
         layoutGrid.classList.remove('comics-mode-active');
         layoutGrid.classList.remove('soundtracks-mode-active');
@@ -10271,6 +10274,24 @@
       window.syncSoundtracksLanguage = syncSoundtracksLanguage;
 
       function getPlayer() { return document.getElementById('stAudioPlayer'); }
+
+      window.stopSoundtrackPlayback = function () {
+        const player = getPlayer();
+        if (player) {
+          try {
+            player.pause();
+            player.currentTime = 0;
+          } catch (_) {}
+        }
+        const seek = document.getElementById('stSeekSlider');
+        const elap = document.getElementById('stElapsed');
+        if (seek) seek.value = '0';
+        if (elap) elap.textContent = '0:00';
+        updateNowPlaying();
+      };
+
+      window.addEventListener('pagehide', window.stopSoundtrackPlayback);
+      window.addEventListener('beforeunload', window.stopSoundtrackPlayback);
 
       function currentTrack() {
         return (queueIdx >= 0 && queueIdx < queue.length) ? queue[queueIdx] : null;
