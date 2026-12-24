@@ -120,6 +120,32 @@ async function getComicsLibrary(env) {
   return [];
 }
 
+async function getSoundtracksLibrary(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('soundtracks_library');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+  }
+  return [];
+}
+
+function sortSoundtracksList(tracks) {
+  return [...tracks].sort((a, b) => {
+    const ga = String(a.game || '').localeCompare(String(b.game || ''), undefined, { sensitivity: 'base' });
+    if (ga !== 0) return ga;
+    const aa = String(a.album || '').localeCompare(String(b.album || ''), undefined, { sensitivity: 'base' });
+    if (aa !== 0) return aa;
+    const oa = typeof a.order === 'number' ? a.order : 999999;
+    const ob = typeof b.order === 'number' ? b.order : 999999;
+    if (oa !== ob) return oa - ob;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+}
+
 function sanitizeComicFileExt(filename) {
   const lower = String(filename || '').toLowerCase();
   if (lower.endsWith('.cbz')) return 'cbz';
@@ -1582,6 +1608,340 @@ export default {
       });
     }
 
+    // 6.5f PUBLIC SOUNDTRACKS API & R2 STREAMING (/api/soundtracks, /file/*, /cover/*)
+    if (pathname === '/api/soundtracks') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method === 'GET') {
+        const all = sortSoundtracksList(await getSoundtracksLibrary(env));
+        const tracks = all.filter((t) => t && t.enabled !== false);
+        return new Response(JSON.stringify({ tracks }), {
+          status: 200,
+          headers: JSON_HEADERS
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    if (pathname.startsWith('/api/soundtracks/file/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Soundtracks storage unavailable', { status: 503 });
+      }
+      const rawKey = decodeURIComponent(url.pathname.slice('/api/soundtracks/file/'.length));
+      if (!/^[a-zA-Z0-9._-]+$/.test(rawKey) || rawKey.includes('..')) {
+        return new Response('Invalid file key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/audio/${rawKey}`,
+        request,
+        'audio/mpeg',
+        'public, max-age=86400'
+      );
+    }
+
+    if (pathname.startsWith('/api/soundtracks/cover/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Soundtracks storage unavailable', { status: 503 });
+      }
+      const rawKey = decodeURIComponent(url.pathname.slice('/api/soundtracks/cover/'.length));
+      if (!/^[a-zA-Z0-9._-]+$/.test(rawKey) || rawKey.includes('..')) {
+        return new Response('Invalid cover key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/covers/${rawKey}`,
+        request,
+        'image/jpeg',
+        'public, max-age=604800'
+      );
+    }
+
+    // 6.5g ADMIN SOUNDTRACKS MANAGEMENT API (/api/admin/soundtracks, /upload, /replace)
+    if (pathname === '/api/admin/soundtracks') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const tracks = sortSoundtracksList(await getSoundtracksLibrary(env));
+        return new Response(JSON.stringify({ tracks }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try { body = await request.json(); } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Track id is required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const list = await getSoundtracksLibrary(env);
+        const idx = list.findIndex((t) => t && t.id === id);
+        if (idx === -1) {
+          return new Response(JSON.stringify({ error: 'Soundtrack track not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const prev = list[idx];
+        const nextItem = {
+          ...prev,
+          title: (typeof body.title === 'string' && body.title.trim()) ? body.title.trim().slice(0, 140) : prev.title,
+          game: (typeof body.game === 'string' && body.game.trim()) ? body.game.trim().slice(0, 80) : prev.game,
+          album: (typeof body.album === 'string') ? body.album.trim().slice(0, 120) : prev.album,
+          artist: (typeof body.artist === 'string') ? body.artist.trim().slice(0, 120) : prev.artist,
+          enabled: typeof body.enabled === 'boolean' ? body.enabled : prev.enabled,
+          updatedAt: Date.now()
+        };
+        if (typeof body.order === 'number' && isFinite(body.order)) nextItem.order = body.order;
+
+        const nextList = [...list];
+        nextList[idx] = nextItem;
+        await env.NEWS_KV.put('soundtracks_library', JSON.stringify(nextList));
+        return new Response(JSON.stringify({
+          success: true,
+          track: nextItem,
+          tracks: sortSoundtracksList(nextList)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        let id = (url.searchParams.get('id') || '').trim();
+        if (!id) {
+          try {
+            const body = await request.json();
+            id = body && body.id ? String(body.id).trim() : '';
+          } catch (_) {}
+        }
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Missing track id.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        const list = await getSoundtracksLibrary(env);
+        const target = list.find((t) => t && t.id === id);
+        if (!target) {
+          return new Response(JSON.stringify({ error: 'Soundtrack track not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (env.MUSIC_BUCKET) {
+          if (target.r2Key) { try { await env.MUSIC_BUCKET.delete(target.r2Key); } catch (_) {} }
+          if (target.coverKey) { try { await env.MUSIC_BUCKET.delete(target.coverKey); } catch (_) {} }
+        }
+        const nextList = list.filter((t) => t && t.id !== id);
+        await env.NEWS_KV.put('soundtracks_library', JSON.stringify(nextList));
+        return new Response(JSON.stringify({
+          success: true,
+          tracks: sortSoundtracksList(nextList)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    if (pathname === '/api/admin/soundtracks/upload' || pathname === '/api/admin/soundtracks/replace') {
+      const isReplace = pathname === '/api/admin/soundtracks/replace';
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV || !env.MUSIC_BUCKET) {
+        return new Response(JSON.stringify({ error: 'Soundtracks storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let formData;
+      try { formData = await request.formData(); } catch (_) {
+        return new Response(JSON.stringify({ error: 'Invalid multipart form data' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const list = await getSoundtracksLibrary(env);
+      let existingIndex = -1;
+      let existing = null;
+      if (isReplace) {
+        const targetId = String(formData.get('id') || '').trim();
+        existingIndex = list.findIndex((t) => t && t.id === targetId);
+        if (existingIndex === -1) {
+          return new Response(JSON.stringify({ error: 'Soundtrack track not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        existing = list[existingIndex];
+      }
+
+      const file = formData.get('file');
+      const hasAudio = file && typeof file !== 'string' && file.name && file.size > 0;
+      if (!isReplace && !hasAudio) {
+        return new Response(JSON.stringify({ error: 'Please select an MP3 file to upload.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let originalName = existing ? existing.filename : '';
+      let fileSize = existing ? existing.size : 0;
+      if (hasAudio) {
+        originalName = String(file.name).trim();
+        const isMp3 = originalName.toLowerCase().endsWith('.mp3') || file.type === 'audio/mpeg' || file.type === 'audio/mp3';
+        if (!isMp3) {
+          return new Response(JSON.stringify({ error: 'Only MP3 audio files are supported.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (file.size > 60 * 1024 * 1024) {
+          return new Response(JSON.stringify({ error: 'MP3 file exceeds the 60 MB upload limit.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        fileSize = file.size;
+      }
+
+      const now = Date.now();
+      const id = isReplace ? existing.id : `st-${now}-${Math.random().toString(36).slice(2, 8)}`;
+
+      let r2Key = existing ? existing.r2Key : '';
+      let audioUrl = existing ? existing.audioUrl : '';
+      if (hasAudio) {
+        const audioKeyName = `${id}-${now}.mp3`;
+        const nextR2Key = `soundtracks/audio/${audioKeyName}`;
+        await env.MUSIC_BUCKET.put(nextR2Key, await file.arrayBuffer(), {
+          httpMetadata: { contentType: 'audio/mpeg' },
+          customMetadata: { originalName }
+        });
+        if (isReplace && existing.r2Key && existing.r2Key !== nextR2Key) {
+          try { await env.MUSIC_BUCKET.delete(existing.r2Key); } catch (_) {}
+        }
+        r2Key = nextR2Key;
+        audioUrl = `/api/soundtracks/file/${encodeURIComponent(audioKeyName)}`;
+      }
+
+      let coverKey = existing ? (existing.coverKey || '') : '';
+      let coverUrl = existing ? (existing.coverUrl || '') : '';
+      const coverFile = formData.get('cover');
+      if (coverFile && typeof coverFile !== 'string' && coverFile.size > 0) {
+        const covMeta = sanitizeCoverExt(coverFile.name, coverFile.type);
+        if (covMeta && coverFile.size <= 10 * 1024 * 1024) {
+          const covName = `${id}-${now}.${covMeta.ext}`;
+          const nextCoverKey = `soundtracks/covers/${covName}`;
+          await env.MUSIC_BUCKET.put(nextCoverKey, await coverFile.arrayBuffer(), {
+            httpMetadata: { contentType: covMeta.contentType }
+          });
+          if (isReplace && existing.coverKey && existing.coverKey !== nextCoverKey) {
+            try { await env.MUSIC_BUCKET.delete(existing.coverKey); } catch (_) {}
+          }
+          coverKey = nextCoverKey;
+          coverUrl = `/api/soundtracks/cover/${encodeURIComponent(covName)}`;
+        }
+      }
+
+      const rawTitle = String(formData.get('title') || '').trim();
+      const rawGame = String(formData.get('game') || '').trim();
+      const rawAlbum = String(formData.get('album') || '').trim();
+      const rawArtist = String(formData.get('artist') || '').trim();
+      const rawEnabled = formData.get('enabled');
+      const enabled = rawEnabled === null
+        ? (existing ? existing.enabled : true)
+        : (rawEnabled === 'true' || rawEnabled === '1' || rawEnabled === 'on');
+
+      const saved = {
+        id,
+        title: (rawTitle || (existing ? existing.title : originalName.replace(/\.mp3$/i, '').trim()) || id).slice(0, 140),
+        game: (rawGame || (existing ? existing.game : 'Valve')).slice(0, 80),
+        album: (rawAlbum || (existing ? existing.album : '')).slice(0, 120),
+        artist: (rawArtist || (existing ? existing.artist : '')).slice(0, 120),
+        filename: originalName,
+        size: fileSize,
+        r2Key,
+        audioUrl,
+        coverKey,
+        coverUrl,
+        enabled,
+        order: existing ? existing.order : list.length,
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+
+      const nextList = [...list];
+      if (isReplace) nextList[existingIndex] = saved;
+      else nextList.push(saved);
+      await env.NEWS_KV.put('soundtracks_library', JSON.stringify(nextList));
+
+      return new Response(JSON.stringify({
+        success: true,
+        track: saved,
+        tracks: sortSoundtracksList(nextList)
+      }), {
+        status: isReplace ? 200 : 201,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
     // 6.6 ADMIN AUTHENTICATION & SETTINGS API (/api/admin/*)
     if (pathname === '/api/admin/login') {
       if (request.method !== 'POST') {
@@ -2517,7 +2877,14 @@ export default {
       }
     }
 
-    // 6.8 TIMELINE & COMICS ROUTE SUPPORT (/timeline, /comics)
+    // 6.8 TIMELINE, COMICS & SOUNDTRACKS ROUTE SUPPORT (/timeline, /comics, /soundtracks)
+    if (pathname === '/soundtracks' || pathname === '/soundtracks/' || pathname.startsWith('/soundtracks/')) {
+      if (env && env.ASSETS) {
+        const indexUrl = new URL('/', request.url);
+        return env.ASSETS.fetch(new Request(indexUrl, request));
+      }
+    }
+
     if (pathname === '/comics' || pathname === '/comics/' || pathname.startsWith('/comics/')) {
       if (env && env.ASSETS) {
         const indexUrl = new URL('/', request.url);

@@ -2989,6 +2989,347 @@
       .comics-reader-title { max-width: 145px; font-size: 0.85rem; }
       .comics-viewport { padding: 10px; min-height: 420px; }
     }
+
+    /* =========================================================================
+       VALVE SOUNDTRACKS LIBRARY & STREAMING PLAYER (embedded in main shell)
+       ========================================================================= */
+    .layout-grid.soundtracks-mode-active {
+      grid-template-columns: 1fr !important;
+    }
+    .layout-grid.soundtracks-mode-active > aside.sidebar {
+      display: none !important;
+    }
+    .soundtracks-section {
+      display: none;
+      background: var(--bg-surface, #121821);
+      border: 1px solid var(--border-subtle, #1e2a38);
+      border-radius: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      position: relative;
+      min-width: 0;
+    }
+    .soundtracks-section.active {
+      display: block;
+    }
+    .st-header {
+      padding: 18px 22px;
+      background: linear-gradient(90deg, #131c26 0%, #172332 100%);
+      border-bottom: 1px solid var(--border-subtle, #1e2a38);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .st-header h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+    }
+    .st-header p {
+      font-size: 0.86rem;
+      color: var(--text-secondary, #8da2b5);
+      margin-top: 4px;
+    }
+    .st-controls-bar {
+      padding: 14px 22px;
+      background: #0f151e;
+      border-bottom: 1px solid var(--border-subtle, #1e2a38);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .st-search-input {
+      flex: 1;
+      min-width: 220px;
+      max-width: 360px;
+      background: #0b1017;
+      border: 1px solid #24364a;
+      color: #fff;
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .st-search-input:focus {
+      border-color: var(--lambda-orange, #ff7700);
+      box-shadow: 0 0 0 2px rgba(255, 119, 0, 0.18);
+    }
+    .st-game-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .st-chip {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 14px;
+      border: 1px solid #24364a;
+      background: #131c27;
+      color: var(--text-secondary, #8da2b5);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .st-chip:hover { color: #fff; border-color: var(--steam-blue, #66c0f4); }
+    .st-chip.active {
+      background: rgba(255, 119, 0, 0.18);
+      border-color: var(--lambda-orange, #ff7700);
+      color: #ffb36b;
+    }
+    .st-body {
+      padding: 20px 22px 24px;
+      min-height: 360px;
+    }
+    .st-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .st-card {
+      background: #141d28;
+      border: 1px solid #203042;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .st-card:hover {
+      transform: translateY(-2px);
+      border-color: #365270;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+    }
+    .st-card.playing {
+      border-color: var(--lambda-orange, #ff7700);
+      box-shadow: 0 0 0 1px rgba(255, 119, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .st-art-wrap {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(145deg, #1b2838, #0e141c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .st-art-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .st-art-placeholder {
+      font-size: 2.8rem;
+      opacity: 0.65;
+    }
+    .st-play-fab {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #ff7700, #e05d00);
+      color: #0b0f14;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
+    }
+    .st-play-fab:hover { transform: scale(1.08); }
+    .st-card-info {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+    .st-track-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: #fff;
+      line-height: 1.3;
+    }
+    .st-track-album {
+      font-size: 0.78rem;
+      color: var(--text-secondary, #8da2b5);
+    }
+    .st-track-artist {
+      font-size: 0.76rem;
+      color: var(--text-muted, #627284);
+    }
+    .st-card-footer {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .st-game-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--steam-blue, #66c0f4);
+      background: rgba(102, 192, 244, 0.12);
+      border: 1px solid rgba(102, 192, 244, 0.28);
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 145px;
+    }
+    .st-queue-add-btn {
+      background: #1a2635;
+      border: 1px solid #2b3f56;
+      color: var(--text-secondary, #8da2b5);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .st-queue-add-btn:hover { color: #fff; border-color: var(--steam-blue, #66c0f4); }
+
+    .st-empty {
+      padding: 48px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary, #8da2b5);
+    }
+    .st-empty-icon { font-size: 2.8rem; }
+    .st-empty-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    /* Streaming Player Dock */
+    .st-player-bar {
+      background: linear-gradient(180deg, #101721 0%, #0a0f15 100%);
+      border-top: 1px solid #24364a;
+      padding: 12px 18px;
+      display: grid;
+      grid-template-columns: 240px 1fr 190px;
+      gap: 16px;
+      align-items: center;
+    }
+    .st-np-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .st-np-art {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #172230;
+      border: 1px solid #273b50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 1.2rem;
+    }
+    .st-np-art img { width: 100%; height: 100%; object-fit: cover; }
+    .st-np-meta { min-width: 0; }
+    .st-np-title { font-weight: 700; font-size: 0.88rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st-np-sub { font-size: 0.74rem; color: var(--text-secondary, #8da2b5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .st-np-center { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .st-np-buttons { display: flex; align-items: center; gap: 10px; }
+    .st-ctrl-icon {
+      background: #141f2c;
+      border: 1px solid #26394e;
+      color: var(--text-primary, #e6edf3);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+    }
+    .st-ctrl-icon:hover { border-color: var(--steam-blue, #66c0f4); color: #fff; }
+    .st-ctrl-icon.primary {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #ff7700, #e05d00);
+      border-color: transparent;
+      color: #0b0f14;
+      font-weight: 700;
+    }
+    .st-seek-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--text-muted, #627284);
+    }
+    .st-seek-slider, .st-vol-slider {
+      flex: 1;
+      accent-color: var(--lambda-orange, #ff7700);
+      cursor: pointer;
+    }
+    .st-np-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .st-queue-drawer {
+      display: none;
+      background: #0d131b;
+      border-top: 1px solid #1e2a38;
+      padding: 14px 22px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .st-queue-drawer.open { display: block; }
+    .st-queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: var(--text-primary, #e6edf3);
+    }
+    .st-queue-item:hover { background: #141d28; }
+    .st-queue-item.current { background: rgba(255, 119, 0, 0.14); color: #ffb36b; }
+    @media (max-width: 820px) {
+      .st-player-bar { grid-template-columns: 1fr; gap: 10px; }
+      .st-np-right { justify-content: space-between; }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
@@ -3106,6 +3447,9 @@
       </button>
       <a href="/comics" class="hud-btn hud-btn-timeline" id="comicsHeaderBtn" onclick="switchMainMode('comics', true); return false;" style="text-decoration:none;" title="Comics Library &amp; CBZ/CBR Reader">
         <span>📚</span> <span id="comicsHeaderBtnText">Képregények</span>
+      </a>
+      <a href="/soundtracks" class="hud-btn hud-btn-timeline" id="soundtracksHeaderBtn" onclick="switchMainMode('soundtracks', true); return false;" style="text-decoration:none;" title="Valve Soundtracks">
+        <span>🎧</span> <span id="soundtracksHeaderBtnText">Soundtracks</span>
       </a>
     </div>
 
@@ -3530,6 +3874,69 @@
       </section>
 
       <!-- =====================================================================
+           VALVE SOUNDTRACKS LIBRARY & STREAMING PLAYER (/soundtracks)
+           ===================================================================== -->
+      <section class="soundtracks-section" id="soundtracksSection">
+        <audio id="stAudioPlayer" preload="metadata"></audio>
+        <div class="st-header">
+          <div>
+            <h2><span>🎧</span> <span id="stSectionTitle">Valve Soundtracks</span></h2>
+            <p id="stSectionSubtitle">Browse and stream Valve game soundtracks, albums, and scores.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="comics-count-pill" id="stCountPill">0</span>
+            <button type="button" class="comics-ctrl-btn" onclick="switchMainMode('archive', true)" id="stBackToArchiveBtn">⬅ Fájl Archívum</button>
+          </div>
+        </div>
+
+        <div class="st-controls-bar">
+          <input type="search" id="stSearchInput" class="st-search-input" placeholder="Search tracks, games, albums, artists..." autocomplete="off" />
+          <div class="st-game-chips" id="stGameChips"></div>
+        </div>
+
+        <div class="st-body" id="stBody">
+          <div class="st-empty"><div class="comics-spinner"></div></div>
+        </div>
+
+        <div class="st-queue-drawer" id="stQueueDrawer">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--steam-blue,#66c0f4);text-transform:uppercase;" id="stQueueTitle">Playback Queue</strong>
+            <button type="button" class="st-queue-add-btn" id="stQueueClearBtn">Clear</button>
+          </div>
+          <div id="stQueueList"></div>
+        </div>
+
+        <div class="st-player-bar" id="stPlayerBar">
+          <div class="st-np-left">
+            <div class="st-np-art" id="stNpArt">🎧</div>
+            <div class="st-np-meta">
+              <div class="st-np-title" id="stNpTitle">No track selected</div>
+              <div class="st-np-sub" id="stNpSub">Select a soundtrack track to play</div>
+            </div>
+          </div>
+
+          <div class="st-np-center">
+            <div class="st-np-buttons">
+              <button type="button" class="st-ctrl-icon" id="stPrevBtn" title="Previous">⏮</button>
+              <button type="button" class="st-ctrl-icon primary" id="stPlayPauseBtn" title="Play / Pause">▶</button>
+              <button type="button" class="st-ctrl-icon" id="stNextBtn" title="Next">⏭</button>
+            </div>
+            <div class="st-seek-row">
+              <span id="stElapsed">0:00</span>
+              <input type="range" id="stSeekSlider" class="st-seek-slider" min="0" max="100" value="0" aria-label="Seek" />
+              <span id="stDuration">0:00</span>
+            </div>
+          </div>
+
+          <div class="st-np-right">
+            <button type="button" class="st-queue-add-btn" id="stQueueToggleBtn" title="Queue">☰ <span id="stQueueCount">0</span></button>
+            <button type="button" class="st-ctrl-icon" id="stMuteBtn" title="Mute" style="width:30px;height:30px;">🔊</button>
+            <input type="range" id="stVolSlider" class="st-vol-slider" min="0" max="1" step="0.02" value="0.8" style="max-width:90px;" aria-label="Volume" />
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
            RIGHT: NEWS FEED & GABEN SANCTUM
            ===================================================================== -->
       <aside class="sidebar">
@@ -3879,6 +4286,8 @@
         <a href="#" onclick="toggleSnow(); return false;" id="footerLinkSnow">Hóesés Ki/Be</a>
         <span>•</span>
         <a href="/comics" id="footerLinkComics" onclick="switchMainMode('comics', true); return false;">Comics</a>
+        <span>•</span>
+        <a href="/soundtracks" id="footerLinkSoundtracks" onclick="switchMainMode('soundtracks', true); return false;">Soundtracks</a>
         <span>•</span>
         <a href="/admin" id="footerLinkAdmin">Admin</a>
       </div>
@@ -5002,6 +5411,7 @@
       document.documentElement.lang = currentLang;
       const t = I18N[currentLang];
       if (typeof window.syncComicsLanguage === 'function') window.syncComicsLanguage();
+      if (typeof window.syncSoundtracksLanguage === 'function') window.syncSoundtracksLanguage();
 
       document.title = t.pageTitle;
 
@@ -9151,17 +9561,44 @@
       const archiveSec = document.getElementById('archiveSection');
       const timelineSec = document.getElementById('timelineSection');
       const comicsSec = document.getElementById('comicsSection');
+      const soundtracksSec = document.getElementById('soundtracksSection');
       const layoutGrid = document.querySelector('.layout-grid');
       const tlHeaderBtn = document.getElementById('timelineHeaderBtn');
       const tlHeaderBtnText = document.getElementById('timelineHeaderBtnText');
       const comicsHeaderBtn = document.getElementById('comicsHeaderBtn');
+      const stHeaderBtn = document.getElementById('soundtracksHeaderBtn');
       const t = (typeof I18N !== 'undefined' && I18N[currentLang]) ? I18N[currentLang] : (typeof I18N !== 'undefined' ? I18N.hu : {});
 
       if (comicsSec) comicsSec.classList.remove('active');
-      if (layoutGrid) layoutGrid.classList.remove('comics-mode-active');
+      if (soundtracksSec) soundtracksSec.classList.remove('active');
+      if (layoutGrid) {
+        layoutGrid.classList.remove('comics-mode-active');
+        layoutGrid.classList.remove('soundtracks-mode-active');
+      }
       if (comicsHeaderBtn) comicsHeaderBtn.classList.remove('active');
+      if (stHeaderBtn) stHeaderBtn.classList.remove('active');
 
-      if (mode === 'comics') {
+      if (mode === 'soundtracks') {
+        if (archiveSec) archiveSec.style.display = 'none';
+        if (timelineSec) timelineSec.classList.remove('active');
+        if (soundtracksSec) soundtracksSec.classList.add('active');
+        if (layoutGrid) layoutGrid.classList.add('soundtracks-mode-active');
+        if (tlHeaderBtn) {
+          tlHeaderBtn.classList.remove('active');
+          tlHeaderBtn.title = currentLang === 'en' ? 'Interactive Valve Timeline' : 'Interaktív Valve Idővonal';
+        }
+        if (tlHeaderBtnText) {
+          tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline' : 'Valve Idővonal');
+        }
+        if (stHeaderBtn) stHeaderBtn.classList.add('active');
+        if (pushUrl && !location.pathname.startsWith('/soundtracks')) {
+          try { history.pushState({ mode: 'soundtracks' }, '', '/soundtracks'); } catch (_) {}
+        }
+        if (typeof window.initSoundtracksModule === 'function') {
+          window.initSoundtracksModule();
+        }
+        if (pushUrl) window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (mode === 'comics') {
         if (archiveSec) archiveSec.style.display = 'none';
         if (timelineSec) timelineSec.classList.remove('active');
         if (comicsSec) comicsSec.classList.add('active');
@@ -9217,7 +9654,7 @@
           tlHeaderBtnText.textContent = t.timelineHeaderBtn || (currentLang === 'en' ? 'Valve Timeline' : 'Valve Idővonal');
         }
 
-        if (pushUrl && (location.pathname.startsWith('/timeline') || location.pathname.startsWith('/comics'))) {
+        if (pushUrl && (location.pathname.startsWith('/timeline') || location.pathname.startsWith('/comics') || location.pathname.startsWith('/soundtracks'))) {
           try {
             history.pushState({ mode: 'archive' }, '', '/');
           } catch (_) {}
@@ -9229,9 +9666,12 @@
     }
 
     function initTimeline() {
+      const isSoundtracksUrl = window.location.pathname.startsWith('/soundtracks') || window.location.hash === '#soundtracks';
       const isComicsUrl = window.location.pathname.startsWith('/comics') || window.location.hash === '#comics';
       const isTimelineUrl = window.location.pathname.startsWith('/timeline') || window.location.hash === '#timeline';
-      if (isComicsUrl) {
+      if (isSoundtracksUrl) {
+        switchMainMode('soundtracks', false);
+      } else if (isComicsUrl) {
         switchMainMode('comics', false);
       } else if (isTimelineUrl) {
         switchMainMode('timeline', false);
@@ -9579,7 +10019,9 @@
     }
 
     window.addEventListener('popstate', () => {
-      if (window.location.pathname.startsWith('/comics')) {
+      if (window.location.pathname.startsWith('/soundtracks')) {
+        switchMainMode('soundtracks', false);
+      } else if (window.location.pathname.startsWith('/comics')) {
         switchMainMode('comics', false);
       } else if (window.location.pathname.startsWith('/timeline')) {
         switchMainMode('timeline', false);
@@ -9587,6 +10029,367 @@
         switchMainMode('archive', false);
       }
     });
+
+    // =========================================================================
+    // VALVE SOUNDTRACKS LIBRARY & STREAMING PLAYER MODULE (independent of BGM)
+    // =========================================================================
+    (function setupSoundtracksModule() {
+      const ST_I18N = {
+        hu: {
+          headerBtn: 'Soundtracks',
+          title: 'Valve Soundtracks',
+          sub: 'Böngéssz és hallgass hivatalos Valve játékzene albumokat és dallamokat.',
+          backBtn: '⬅ Fájl Archívum',
+          searchPh: 'Keresés szám, játék, album vagy előadó alapján...',
+          allGames: 'Összes játék',
+          queueTitle: 'Lejátszási sor',
+          clear: 'Törlés',
+          addQueue: '+ Sor',
+          noTrack: 'Nincs kiválasztott szám',
+          selectPrompt: 'Válassz egy soundtrack számot a lejátszáshoz',
+          emptyTitle: 'A Soundtracks könyvtár jelenleg üres',
+          emptyDesc: 'Még nem lett feltöltve soundtrack zeneszám. Az adminisztrátorok az Admin Panelen keresztül tölthetnek fel MP3 fájlokat.',
+          noMatch: 'Nincs találat a jelenlegi szűrőkre.'
+        },
+        en: {
+          headerBtn: 'Soundtracks',
+          title: 'Valve Soundtracks',
+          sub: 'Browse and stream Valve game soundtracks, albums, and scores.',
+          backBtn: '⬅ File Archive',
+          searchPh: 'Search tracks, games, albums, artists...',
+          allGames: 'All Games',
+          queueTitle: 'Playback Queue',
+          clear: 'Clear',
+          addQueue: '+ Queue',
+          noTrack: 'No track selected',
+          selectPrompt: 'Select a soundtrack track to play',
+          emptyTitle: 'Soundtracks Library Is Empty',
+          emptyDesc: 'No soundtrack tracks have been uploaded yet. Administrators can upload MP3 tracks from the Admin Dashboard.',
+          noMatch: 'No tracks match your current filters.'
+        }
+      };
+
+      let initialized = false;
+      let allTracks = [];
+      let queue = [];
+      let queueIdx = -1;
+      let activeGame = 'all';
+      let searchQ = '';
+      let lastVol = 0.8;
+
+      function stT(k) {
+        const l = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en' : 'hu';
+        return ST_I18N[l][k] || ST_I18N.en[k] || k;
+      }
+
+      function fmtTime(sec) {
+        if (!isFinite(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return m + ':' + String(s).padStart(2, '0');
+      }
+
+      function syncSoundtracksLanguage() {
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('soundtracksHeaderBtnText', stT('headerBtn'));
+        set('footerLinkSoundtracks', stT('headerBtn'));
+        set('stSectionTitle', stT('title'));
+        set('stSectionSubtitle', stT('sub'));
+        set('stBackToArchiveBtn', stT('backBtn'));
+        set('stQueueTitle', stT('queueTitle'));
+        set('stQueueClearBtn', stT('clear'));
+        const sEl = document.getElementById('stSearchInput');
+        if (sEl) sEl.placeholder = stT('searchPh');
+        if (queueIdx < 0) {
+          set('stNpTitle', stT('noTrack'));
+          set('stNpSub', stT('selectPrompt'));
+        }
+        if (initialized) {
+          renderChips();
+          renderGrid();
+          renderQueue();
+        }
+      }
+      window.syncSoundtracksLanguage = syncSoundtracksLanguage;
+
+      function getPlayer() { return document.getElementById('stAudioPlayer'); }
+
+      function currentTrack() {
+        return (queueIdx >= 0 && queueIdx < queue.length) ? queue[queueIdx] : null;
+      }
+
+      function renderChips() {
+        const wrap = document.getElementById('stGameChips');
+        if (!wrap) return;
+        const games = ['all'];
+        const seen = new Set();
+        allTracks.forEach((tr) => {
+          const g = (tr.game || 'Valve').trim();
+          if (g && !seen.has(g)) { seen.add(g); games.push(g); }
+        });
+        if (!games.includes(activeGame)) activeGame = 'all';
+        wrap.innerHTML = games.map((g) =>
+          '<button type="button" class="st-chip ' + (activeGame === g ? 'active' : '') + '" data-st-game="' + escapeHtml(g) + '">' + escapeHtml(g === 'all' ? stT('allGames') : g) + '</button>'
+        ).join('');
+      }
+
+      function filteredTracks() {
+        return allTracks.filter((tr) => {
+          if (activeGame !== 'all' && (tr.game || 'Valve') !== activeGame) return false;
+          if (searchQ) {
+            const hay = ((tr.title || '') + ' ' + (tr.game || '') + ' ' + (tr.album || '') + ' ' + (tr.artist || '')).toLowerCase();
+            if (!hay.includes(searchQ)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderGrid() {
+        const body = document.getElementById('stBody');
+        const pill = document.getElementById('stCountPill');
+        if (!body) return;
+        const list = filteredTracks();
+        if (pill) pill.textContent = String(list.length);
+
+        if (!allTracks.length) {
+          body.innerHTML = '<div class="st-empty"><div class="st-empty-icon">🎧</div><div class="st-empty-title">' + escapeHtml(stT('emptyTitle')) + '</div><p>' + escapeHtml(stT('emptyDesc')) + '</p></div>';
+          return;
+        }
+        if (!list.length) {
+          body.innerHTML = '<div class="st-empty"><div class="st-empty-icon">🔎</div><p>' + escapeHtml(stT('noMatch')) + '</p></div>';
+          return;
+        }
+        const cur = currentTrack();
+        const player = getPlayer();
+        const isPaused = !player || player.paused;
+        body.innerHTML = '<div class="st-grid">' + list.map((tr) => {
+          const isCur = cur && cur.id === tr.id;
+          const art = tr.coverUrl
+            ? '<img src="' + escapeHtml(tr.coverUrl) + '" alt="' + escapeHtml(tr.title) + '" loading="lazy" />'
+            : '<div class="st-art-placeholder">🎵</div>';
+          return '<div class="st-card ' + (isCur ? 'playing' : '') + '">' +
+            '<div class="st-art-wrap">' + art +
+              '<button type="button" class="st-play-fab" data-st-play="' + escapeHtml(tr.id) + '" aria-label="Play">' + (isCur && !isPaused ? '❚❚' : '▶') + '</button>' +
+            '</div>' +
+            '<div class="st-card-info">' +
+              '<div class="st-track-title">' + escapeHtml(tr.title) + '</div>' +
+              (tr.album ? '<div class="st-track-album">' + escapeHtml(tr.album) + '</div>' : '') +
+              (tr.artist ? '<div class="st-track-artist">' + escapeHtml(tr.artist) + '</div>' : '') +
+              '<div class="st-card-footer">' +
+                '<span class="st-game-pill">' + escapeHtml(tr.game || 'Valve') + '</span>' +
+                '<button type="button" class="st-queue-add-btn" data-st-enqueue="' + escapeHtml(tr.id) + '">' + escapeHtml(stT('addQueue')) + '</button>' +
+              '</div>' +
+            '</div></div>';
+        }).join('') + '</div>';
+      }
+
+      function renderQueue() {
+        const list = document.getElementById('stQueueList');
+        const cnt = document.getElementById('stQueueCount');
+        if (cnt) cnt.textContent = String(queue.length);
+        if (!list) return;
+        if (!queue.length) {
+          list.innerHTML = '<div style="color:var(--text-muted,#627284);font-size:0.8rem;">Queue is empty.</div>';
+          return;
+        }
+        list.innerHTML = queue.map((tr, idx) =>
+          '<div class="st-queue-item ' + (idx === queueIdx ? 'current' : '') + '">' +
+            '<button type="button" data-st-qplay="' + idx + '" style="background:transparent;border:none;color:inherit;text-align:left;cursor:pointer;flex:1;">' +
+              (idx + 1) + '. ' + escapeHtml(tr.title) + ' <span style="opacity:0.65;">— ' + escapeHtml(tr.game || '') + '</span>' +
+            '</button>' +
+            '<button type="button" data-st-qrm="' + idx + '" class="st-queue-add-btn">✕</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      function updateNowPlaying() {
+        const cur = currentTrack();
+        const artEl = document.getElementById('stNpArt');
+        const titleEl = document.getElementById('stNpTitle');
+        const subEl = document.getElementById('stNpSub');
+        const ppBtn = document.getElementById('stPlayPauseBtn');
+        const player = getPlayer();
+        if (!cur) {
+          if (artEl) artEl.innerHTML = '🎧';
+          if (titleEl) titleEl.textContent = stT('noTrack');
+          if (subEl) subEl.textContent = stT('selectPrompt');
+          if (ppBtn) ppBtn.textContent = '▶';
+        } else {
+          if (artEl) artEl.innerHTML = cur.coverUrl ? '<img src="' + escapeHtml(cur.coverUrl) + '" alt="" />' : '🎵';
+          if (titleEl) titleEl.textContent = cur.title;
+          if (subEl) subEl.textContent = [cur.game, cur.album, cur.artist].filter(Boolean).join(' • ');
+          if (ppBtn) ppBtn.textContent = (player && !player.paused) ? '❚❚' : '▶';
+        }
+        renderGrid();
+        renderQueue();
+      }
+
+      function playQueueIndex(idx) {
+        const player = getPlayer();
+        if (!player || idx < 0 || idx >= queue.length) return;
+        queueIdx = idx;
+        const tr = queue[idx];
+        player.src = tr.audioUrl;
+        player.play().catch(() => {});
+        updateNowPlaying();
+      }
+
+      function playTrackById(id) {
+        const tr = allTracks.find((x) => x && x.id === id);
+        if (!tr) return;
+        const player = getPlayer();
+        const cur = currentTrack();
+        if (cur && cur.id === tr.id && player) {
+          if (player.paused) player.play().catch(() => {});
+          else player.pause();
+          updateNowPlaying();
+          return;
+        }
+        const existingIdx = queue.findIndex((x) => x && x.id === tr.id);
+        if (existingIdx !== -1) {
+          playQueueIndex(existingIdx);
+        } else {
+          queue = filteredTracks().slice();
+          const newIdx = queue.findIndex((x) => x && x.id === tr.id);
+          playQueueIndex(newIdx !== -1 ? newIdx : 0);
+        }
+      }
+
+      function bindOnce() {
+        const player = getPlayer();
+        const sEl = document.getElementById('stSearchInput');
+        const chips = document.getElementById('stGameChips');
+        const body = document.getElementById('stBody');
+        const prevBtn = document.getElementById('stPrevBtn');
+        const nextBtn = document.getElementById('stNextBtn');
+        const ppBtn = document.getElementById('stPlayPauseBtn');
+        const seek = document.getElementById('stSeekSlider');
+        const elap = document.getElementById('stElapsed');
+        const dur = document.getElementById('stDuration');
+        const vol = document.getElementById('stVolSlider');
+        const mute = document.getElementById('stMuteBtn');
+        const qToggle = document.getElementById('stQueueToggleBtn');
+        const qDrawer = document.getElementById('stQueueDrawer');
+        const qList = document.getElementById('stQueueList');
+        const qClear = document.getElementById('stQueueClearBtn');
+
+        if (player) {
+          player.volume = 0.8;
+          player.addEventListener('play', updateNowPlaying);
+          player.addEventListener('pause', updateNowPlaying);
+          player.addEventListener('timeupdate', () => {
+            if (elap) elap.textContent = fmtTime(player.currentTime);
+            if (dur) dur.textContent = fmtTime(player.duration);
+            if (seek && player.duration > 0) seek.value = String((player.currentTime / player.duration) * 100);
+          });
+          player.addEventListener('ended', () => {
+            if (queueIdx + 1 < queue.length) playQueueIndex(queueIdx + 1);
+            else if (queue.length > 0) playQueueIndex(0);
+          });
+        }
+        if (sEl) sEl.addEventListener('input', () => { searchQ = sEl.value.trim().toLowerCase(); renderGrid(); });
+        if (chips) chips.addEventListener('click', (e) => {
+          const b = e.target.closest('.st-chip[data-st-game]');
+          if (!b) return;
+          activeGame = b.getAttribute('data-st-game');
+          renderChips();
+          renderGrid();
+        });
+        if (body) body.addEventListener('click', (e) => {
+          const playB = e.target.closest('[data-st-play]');
+          if (playB) { playTrackById(playB.getAttribute('data-st-play')); return; }
+          const enqB = e.target.closest('[data-st-enqueue]');
+          if (enqB) {
+            const tr = allTracks.find((x) => x && x.id === enqB.getAttribute('data-st-enqueue'));
+            if (tr) {
+              queue.push(tr);
+              if (queueIdx === -1) queueIdx = 0;
+              renderQueue();
+              if (typeof showToast === 'function') showToast('➕ ' + tr.title);
+            }
+          }
+        });
+        if (ppBtn && player) ppBtn.addEventListener('click', () => {
+          if (!currentTrack()) {
+            const list = filteredTracks();
+            if (list.length) { queue = list.slice(); playQueueIndex(0); }
+            return;
+          }
+          if (player.paused) player.play().catch(() => {});
+          else player.pause();
+        });
+        if (prevBtn) prevBtn.addEventListener('click', () => {
+          if (queue.length) playQueueIndex((queueIdx - 1 + queue.length) % queue.length);
+        });
+        if (nextBtn) nextBtn.addEventListener('click', () => {
+          if (queue.length) playQueueIndex((queueIdx + 1) % queue.length);
+        });
+        if (seek && player) seek.addEventListener('input', () => {
+          if (player.duration > 0) player.currentTime = (Number(seek.value) / 100) * player.duration;
+        });
+        if (vol && player) vol.addEventListener('input', () => {
+          player.volume = Number(vol.value);
+          player.muted = player.volume === 0;
+          if (mute) mute.textContent = player.muted ? '🔇' : '🔊';
+        });
+        if (mute && player) mute.addEventListener('click', () => {
+          if (player.muted || player.volume === 0) {
+            player.muted = false;
+            player.volume = lastVol || 0.8;
+            if (vol) vol.value = String(player.volume);
+            mute.textContent = '🔊';
+          } else {
+            lastVol = player.volume;
+            player.muted = true;
+            if (vol) vol.value = '0';
+            mute.textContent = '🔇';
+          }
+        });
+        if (qToggle && qDrawer) qToggle.addEventListener('click', () => qDrawer.classList.toggle('open'));
+        if (qClear && player) qClear.addEventListener('click', () => {
+          queue = [];
+          queueIdx = -1;
+          player.pause();
+          player.removeAttribute('src');
+          updateNowPlaying();
+        });
+        if (qList) qList.addEventListener('click', (e) => {
+          const pb = e.target.closest('[data-st-qplay]');
+          if (pb) { playQueueIndex(parseInt(pb.getAttribute('data-st-qplay'), 10)); return; }
+          const rb = e.target.closest('[data-st-qrm]');
+          if (rb) {
+            const idx = parseInt(rb.getAttribute('data-st-qrm'), 10);
+            if (!isNaN(idx)) {
+              queue.splice(idx, 1);
+              if (idx < queueIdx) queueIdx--;
+              else if (idx === queueIdx) queueIdx = Math.min(queueIdx, queue.length - 1);
+              renderQueue();
+            }
+          }
+        });
+      }
+
+      window.initSoundtracksModule = async function () {
+        if (initialized) { syncSoundtracksLanguage(); return; }
+        initialized = true;
+        bindOnce();
+        syncSoundtracksLanguage();
+        try {
+          const res = await fetch('/api/soundtracks', { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          allTracks = Array.isArray(data.tracks) ? data.tracks : [];
+          renderChips();
+          renderGrid();
+          renderQueue();
+        } catch (_) {
+          const body = document.getElementById('stBody');
+          if (body) body.innerHTML = '<div class="st-empty"><p>Failed to load soundtracks library.</p></div>';
+        }
+      };
+
+      syncSoundtracksLanguage();
+    })();
 
     // =========================================================================
     // COMICS LIBRARY & CBZ/CBR READER MODULE (integrated in main site shell)
@@ -10143,7 +10946,7 @@
         }
 
         // 2. Main Sections & Footer
-        ['archiveSection', 'timelineSection', 'comicsSection'].forEach((id) => {
+        ['archiveSection', 'timelineSection', 'comicsSection', 'soundtracksSection'].forEach((id) => {
           const sec = document.getElementById(id);
           if (sec && sec.dataset.snowApplied !== '1') {
             addSnow(sec, 'snow-panel-l', 'w-snow-panel-l');
@@ -10173,6 +10976,8 @@
         if (timelineBtn) { addSnow(timelineBtn, 'snow-btn-wide-a', 'w-snow-btn-wide'); markApplied(timelineBtn); }
         const comicsBtn = document.getElementById('comicsHeaderBtn');
         if (comicsBtn) { addSnow(comicsBtn, 'snow-btn-wide-b', 'w-snow-btn-wide'); markApplied(comicsBtn); }
+        const stBtn = document.getElementById('soundtracksHeaderBtn');
+        if (stBtn) { addSnow(stBtn, 'snow-btn-wide-a', 'w-snow-btn-wide'); markApplied(stBtn); }
 
         const ytBtn = document.querySelector('.yt-channel-btn');
         if (ytBtn) { addSnow(ytBtn, 'snow-btn-wide-b', 'w-snow-btn-wide'); markApplied(ytBtn); }

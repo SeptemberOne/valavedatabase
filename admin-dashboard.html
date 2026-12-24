@@ -1074,6 +1074,111 @@
       </div>
     </div>
 
+    <!-- SECTION 7: SOUNDTRACKS MANAGEMENT -->
+    <div class="panel-card" id="soundtracksManagerSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">🎧 Soundtracks Management</div>
+          <div class="panel-section-subtitle">Manage the public Valve Soundtracks library at /soundtracks (separate from background music).</div>
+        </div>
+        <div class="count-chip total-chip">
+          Library: <strong id="soundtracksTotalCount">0</strong> tracks
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <form class="archive-form" id="soundtrackUploadForm">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="stTitleInput">Track Title</label>
+              <input type="text" id="stTitleInput" class="form-control" placeholder="e.g. Triage at Dawn" required />
+            </div>
+            <div class="form-field">
+              <label for="stGameInput">Game Title</label>
+              <input type="text" id="stGameInput" list="stGamePresets" class="form-control" placeholder="e.g. Half-Life 2" required />
+              <datalist id="stGamePresets">
+                <option value="Half-Life"></option>
+                <option value="Half-Life 2"></option>
+                <option value="Half-Life: Alyx"></option>
+                <option value="Portal"></option>
+                <option value="Portal 2"></option>
+                <option value="Team Fortress 2"></option>
+                <option value="Counter-Strike"></option>
+                <option value="Left 4 Dead"></option>
+                <option value="Left 4 Dead 2"></option>
+                <option value="Dota 2"></option>
+                <option value="Deadlock"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="stAlbumInput">Soundtrack / Album Name</label>
+              <input type="text" id="stAlbumInput" class="form-control" placeholder="e.g. Half-Life 2 Original Soundtrack" />
+            </div>
+            <div class="form-field">
+              <label for="stArtistInput">Artist / Composer</label>
+              <input type="text" id="stArtistInput" class="form-control" placeholder="e.g. Kelly Bailey" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="stFileInput">MP3 Audio File</label>
+              <input type="file" id="stFileInput" class="form-control" accept=".mp3,audio/mpeg" required />
+            </div>
+            <div class="form-field">
+              <label for="stCoverInput">Album Artwork (optional, JPG/PNG/WebP)</label>
+              <input type="file" id="stCoverInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+            </div>
+          </div>
+
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="stEnabledInput" checked style="width:16px;height:16px;accent-color:var(--lambda-orange);" />
+            Enabled publicly on /soundtracks
+          </label>
+
+          <div id="stUploadProgressWrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);font-family:'JetBrains Mono',monospace;">
+              <span>Uploading soundtrack track...</span>
+              <span id="stUploadProgressPct">0%</span>
+            </div>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" id="stUploadProgressBar" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <div class="feedback-msg" id="stUploadFeedback" role="status" aria-live="polite"></div>
+            <button type="submit" class="btn-primary" id="stUploadBtn">⬆ Upload Soundtrack Track</button>
+          </div>
+        </form>
+
+        <div class="feedback-msg" id="stTableFeedback" role="status" aria-live="polite"></div>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>On</th>
+                <th>Art</th>
+                <th>Track</th>
+                <th>Game / Album</th>
+                <th>Artist</th>
+                <th>Preview</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminSoundtracksTableBody">
+              <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">Loading soundtracks library...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- SECTION 6: COMICS MANAGEMENT -->
     <div class="panel-card" id="comicsManagerSection">
       <div class="panel-stripe"></div>
@@ -1311,6 +1416,63 @@
         <div class="feedback-msg" id="saveFeedback" role="status" aria-live="polite"></div>
         <button type="button" class="btn-primary" id="saveBtn">Save Changes</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit Soundtrack Modal -->
+  <div class="modal-backdrop" id="editSoundtrackModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Edit / Replace Soundtrack Track</h3>
+        <button type="button" class="modal-close" id="closeEditStModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="editSoundtrackForm">
+        <div class="modal-body">
+          <input type="hidden" id="editStId" />
+          <div class="form-field">
+            <label for="editStTitle">Track Title</label>
+            <input type="text" id="editStTitle" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editStGame">Game Title</label>
+            <input type="text" id="editStGame" list="stGamePresets" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editStAlbum">Soundtrack / Album Name</label>
+            <input type="text" id="editStAlbum" class="form-control" />
+          </div>
+          <div class="form-field">
+            <label for="editStArtist">Artist / Composer</label>
+            <input type="text" id="editStArtist" class="form-control" />
+          </div>
+          <div class="form-field">
+            <label for="editStFile">Replace MP3 File (optional)</label>
+            <input type="file" id="editStFile" class="form-control" accept=".mp3,audio/mpeg" />
+          </div>
+          <div class="form-field">
+            <label for="editStCover">Replace Album Artwork (optional)</label>
+            <input type="file" id="editStCover" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="editStEnabled" style="width:16px;height:16px;accent-color:var(--lambda-orange);" />
+            Enabled publicly
+          </label>
+          <div id="editStProgressWrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);font-family:'JetBrains Mono',monospace;">
+              <span>Uploading replacement...</span>
+              <span id="editStProgressPct">0%</span>
+            </div>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" id="editStProgressBar" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="feedback-msg" id="editStFeedback" role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelEditStBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveEditStBtn">Save Track</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -3020,10 +3182,264 @@
         }
       });
 
+      // Soundtracks Management (separate from background music)
+      const soundtracksTotalCount = document.getElementById('soundtracksTotalCount');
+      const soundtrackUploadForm = document.getElementById('soundtrackUploadForm');
+      const stTitleInput = document.getElementById('stTitleInput');
+      const stGameInput = document.getElementById('stGameInput');
+      const stAlbumInput = document.getElementById('stAlbumInput');
+      const stArtistInput = document.getElementById('stArtistInput');
+      const stFileInput = document.getElementById('stFileInput');
+      const stCoverInput = document.getElementById('stCoverInput');
+      const stEnabledInput = document.getElementById('stEnabledInput');
+      const stUploadBtn = document.getElementById('stUploadBtn');
+      const stUploadFeedback = document.getElementById('stUploadFeedback');
+      const stUploadProgressWrap = document.getElementById('stUploadProgressWrap');
+      const stUploadProgressPct = document.getElementById('stUploadProgressPct');
+      const stUploadProgressBar = document.getElementById('stUploadProgressBar');
+      const stTableFeedback = document.getElementById('stTableFeedback');
+      const adminSoundtracksTableBody = document.getElementById('adminSoundtracksTableBody');
+
+      const editStModal = document.getElementById('editSoundtrackModal');
+      const editStForm = document.getElementById('editSoundtrackForm');
+      const editStId = document.getElementById('editStId');
+      const editStTitle = document.getElementById('editStTitle');
+      const editStGame = document.getElementById('editStGame');
+      const editStAlbum = document.getElementById('editStAlbum');
+      const editStArtist = document.getElementById('editStArtist');
+      const editStFile = document.getElementById('editStFile');
+      const editStCover = document.getElementById('editStCover');
+      const editStEnabled = document.getElementById('editStEnabled');
+      const editStProgressWrap = document.getElementById('editStProgressWrap');
+      const editStProgressPct = document.getElementById('editStProgressPct');
+      const editStProgressBar = document.getElementById('editStProgressBar');
+      const editStFeedback = document.getElementById('editStFeedback');
+      const saveEditStBtn = document.getElementById('saveEditStBtn');
+
+      let currentSoundtracks = [];
+
+      function renderSoundtracksTable() {
+        soundtracksTotalCount.textContent = String(currentSoundtracks.length);
+        if (!currentSoundtracks.length) {
+          adminSoundtracksTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No soundtrack tracks uploaded yet.</td></tr>';
+          return;
+        }
+        adminSoundtracksTableBody.innerHTML = currentSoundtracks.map((t) => {
+          const safeId = escapeHtml(t.id);
+          const safeTitle = escapeHtml(t.title || t.filename || t.id);
+          const safeGame = escapeHtml(t.game || 'Valve');
+          const safeAlbum = escapeHtml(t.album || '—');
+          const safeArtist = escapeHtml(t.artist || '—');
+          const artHtml = t.coverUrl
+            ? `<img src="${escapeHtml(t.coverUrl)}" alt="${safeTitle}" style="width:42px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #26394e;display:block;" />`
+            : `<div style="width:42px;height:42px;border-radius:4px;background:#141f2c;border:1px solid #26394e;display:flex;align-items:center;justify-content:center;font-size:1rem;">🎵</div>`;
+          return `
+            <tr>
+              <td style="text-align:center;vertical-align:middle;">
+                <input type="checkbox" data-st-toggle="${safeId}" ${t.enabled !== false ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;accent-color:var(--lambda-orange);" aria-label="Enable ${safeTitle}" />
+              </td>
+              <td>${artHtml}</td>
+              <td class="title-cell">${safeTitle}</td>
+              <td><span class="cat-pill">${safeGame}</span><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">${safeAlbum}</div></td>
+              <td style="color:var(--text-secondary);font-size:0.82rem;">${safeArtist}</td>
+              <td><audio controls preload="none" src="${escapeHtml(t.audioUrl || '')}" style="height:34px;max-width:210px;"></audio></td>
+              <td>
+                <div class="action-btns">
+                  <button type="button" class="btn-sm btn-edit" data-st-edit="${safeId}">Edit</button>
+                  <button type="button" class="btn-sm btn-delete" data-st-delete="${safeId}">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadSoundtracks() {
+        try {
+          const res = await fetch('/api/admin/soundtracks', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed');
+          const data = await res.json();
+          currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+          renderSoundtracksTable();
+        } catch (_) {
+          adminSoundtracksTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load soundtracks library.</td></tr>';
+        }
+      }
+
+      soundtrackUploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = stFileInput.files && stFileInput.files[0];
+        if (!file || !stTitleInput.value.trim() || !stGameInput.value.trim()) {
+          setFeedback(stUploadFeedback, 'Track title, game title, and MP3 file are required.', 'error');
+          return;
+        }
+        const fd = new FormData();
+        fd.append('title', stTitleInput.value.trim());
+        fd.append('game', stGameInput.value.trim());
+        fd.append('album', stAlbumInput.value.trim());
+        fd.append('artist', stArtistInput.value.trim());
+        fd.append('enabled', stEnabledInput.checked ? 'true' : 'false');
+        fd.append('file', file);
+        if (stCoverInput.files && stCoverInput.files[0]) fd.append('cover', stCoverInput.files[0]);
+
+        stUploadBtn.disabled = true;
+        stUploadBtn.textContent = 'Uploading...';
+        stUploadProgressWrap.style.display = 'flex';
+        stUploadProgressBar.style.width = '0%';
+        stUploadProgressPct.textContent = '0%';
+        setFeedback(stUploadFeedback, '', '');
+        try {
+          const data = await uploadFormWithProgress('/api/admin/soundtracks/upload', fd, (pct) => {
+            stUploadProgressBar.style.width = `${pct}%`;
+            stUploadProgressPct.textContent = `${pct}%`;
+          });
+          currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+          renderSoundtracksTable();
+          soundtrackUploadForm.reset();
+          stEnabledInput.checked = true;
+          setFeedback(stUploadFeedback, '✓ Soundtrack track uploaded to /soundtracks.', 'success');
+        } catch (err) {
+          setFeedback(stUploadFeedback, err.message || 'Upload failed.', 'error');
+        } finally {
+          stUploadBtn.disabled = false;
+          stUploadBtn.textContent = '⬆ Upload Soundtrack Track';
+          setTimeout(() => { stUploadProgressWrap.style.display = 'none'; }, 1000);
+        }
+      });
+
+      adminSoundtracksTableBody.addEventListener('change', async (e) => {
+        const cb = e.target.closest('input[data-st-toggle]');
+        if (!cb) return;
+        const id = cb.getAttribute('data-st-toggle');
+        try {
+          const res = await fetch('/api/admin/soundtracks', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id, enabled: cb.checked })
+          });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
+          currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+          setFeedback(stTableFeedback, `✓ Track ${cb.checked ? 'enabled' : 'disabled'}.`, 'success');
+        } catch (err) {
+          cb.checked = !cb.checked;
+          setFeedback(stTableFeedback, err.message || 'Failed to update status.', 'error');
+        }
+      });
+
+      adminSoundtracksTableBody.addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('button[data-st-edit]');
+        if (editBtn) {
+          const id = editBtn.getAttribute('data-st-edit');
+          const tr = currentSoundtracks.find((x) => x && x.id === id);
+          if (!tr) return;
+          editStId.value = tr.id;
+          editStTitle.value = tr.title || '';
+          editStGame.value = tr.game || '';
+          editStAlbum.value = tr.album || '';
+          editStArtist.value = tr.artist || '';
+          editStEnabled.checked = tr.enabled !== false;
+          editStFile.value = '';
+          editStCover.value = '';
+          editStProgressWrap.style.display = 'none';
+          setFeedback(editStFeedback, '', '');
+          editStModal.classList.add('active');
+          return;
+        }
+        const delBtn = e.target.closest('button[data-st-delete]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-st-delete');
+          const tr = currentSoundtracks.find((x) => x && x.id === id);
+          if (!window.confirm(`Delete soundtrack track "${tr ? tr.title : id}" and its stored audio/artwork permanently?`)) return;
+          delBtn.disabled = true;
+          try {
+            const res = await fetch('/api/admin/soundtracks?id=' + encodeURIComponent(id), {
+              method: 'DELETE',
+              credentials: 'same-origin'
+            });
+            if (res.status === 401) { window.location.replace('/admin'); return; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
+            currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+            renderSoundtracksTable();
+            setFeedback(stTableFeedback, '✓ Soundtrack track deleted.', 'success');
+          } catch (err) {
+            setFeedback(stTableFeedback, err.message || 'Error deleting track.', 'error');
+            delBtn.disabled = false;
+          }
+        }
+      });
+
+      function closeEditStModal() { editStModal.classList.remove('active'); }
+      document.getElementById('closeEditStModalBtn').addEventListener('click', closeEditStModal);
+      document.getElementById('cancelEditStBtn').addEventListener('click', closeEditStModal);
+      editStModal.addEventListener('click', (e) => { if (e.target === editStModal) closeEditStModal(); });
+
+      editStForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editStId.value;
+        const newAudio = editStFile.files && editStFile.files[0];
+        const newCover = editStCover.files && editStCover.files[0];
+        saveEditStBtn.disabled = true;
+        saveEditStBtn.textContent = 'Saving...';
+        try {
+          if (newAudio || newCover) {
+            const fd = new FormData();
+            fd.append('id', id);
+            fd.append('title', editStTitle.value.trim());
+            fd.append('game', editStGame.value.trim());
+            fd.append('album', editStAlbum.value.trim());
+            fd.append('artist', editStArtist.value.trim());
+            fd.append('enabled', editStEnabled.checked ? 'true' : 'false');
+            if (newAudio) fd.append('file', newAudio);
+            if (newCover) fd.append('cover', newCover);
+            editStProgressWrap.style.display = 'flex';
+            editStProgressBar.style.width = '0%';
+            editStProgressPct.textContent = '0%';
+            const data = await uploadFormWithProgress('/api/admin/soundtracks/replace', fd, (pct) => {
+              editStProgressBar.style.width = `${pct}%`;
+              editStProgressPct.textContent = `${pct}%`;
+            });
+            currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+          } else {
+            const res = await fetch('/api/admin/soundtracks', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                id,
+                title: editStTitle.value.trim(),
+                game: editStGame.value.trim(),
+                album: editStAlbum.value.trim(),
+                artist: editStArtist.value.trim(),
+                enabled: editStEnabled.checked
+              })
+            });
+            if (res.status === 401) { window.location.replace('/admin'); return; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
+            currentSoundtracks = Array.isArray(data.tracks) ? data.tracks : [];
+          }
+          renderSoundtracksTable();
+          closeEditStModal();
+          setFeedback(stTableFeedback, '✓ Soundtrack track updated.', 'success');
+        } catch (err) {
+          setFeedback(editStFeedback, err.message || 'Error saving track.', 'error');
+        } finally {
+          saveEditStBtn.disabled = false;
+          saveEditStBtn.textContent = 'Save Track';
+          editStProgressWrap.style.display = 'none';
+        }
+      });
+
       loadStats();
       loadSettings();
       loadMusicSettings();
       loadComics();
+      loadSoundtracks();
       loadArchiveAndCategories();
     })();
   </script>
