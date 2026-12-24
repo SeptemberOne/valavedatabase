@@ -1621,14 +1621,36 @@ export default {
       });
     }
 
-    // 6.5f PUBLIC SOUNDTRACKS API & R2 STREAMING (/api/soundtracks, /file/*, /cover/*)
+    // 6.5f PUBLIC SOUNDTRACKS API & R2 STREAMING (/api/soundtracks, /file/*, /cover/*, /archive/*)
     if (pathname === '/api/soundtracks') {
       if (request.method === 'OPTIONS') {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
       if (request.method === 'GET') {
-        const all = sortSoundtracksList(await getSoundtracksLibrary(env));
-        const tracks = all.filter((t) => t && t.enabled !== false);
+        const [manualTracks, privData] = await Promise.all([
+          getSoundtracksLibrary(env),
+          getPrivateSoundtracksLibrary(env)
+        ]);
+        const enabledManual = manualTracks.filter((t) => t && t.enabled !== false);
+        const importedTracks = (Array.isArray(privData.tracks) ? privData.tracks : []).map((t) => {
+          const relAudio = String(t.r2Key || '').replace(/^soundtracks\/private\//, '');
+          const relCover = t.coverKey ? String(t.coverKey).replace(/^soundtracks\/private\//, '') : '';
+          return {
+            id: t.id,
+            title: t.title || t.filename,
+            game: t.game || 'Valve',
+            album: t.album || t.game || 'OST',
+            artist: t.artist || '',
+            filename: t.filename || '',
+            size: t.size || 0,
+            order: typeof t.trackNumber === 'number' ? t.trackNumber : 999999,
+            audioUrl: '/api/soundtracks/archive/file/' + relAudio.split('/').map(encodeURIComponent).join('/'),
+            coverUrl: relCover ? ('/api/soundtracks/archive/cover/' + relCover.split('/').map(encodeURIComponent).join('/')) : '',
+            duplicateWarning: Boolean(t.duplicateWarning),
+            enabled: true
+          };
+        });
+        const tracks = sortSoundtracksList([...enabledManual, ...importedTracks]);
         return new Response(JSON.stringify({ tracks }), {
           status: 200,
           headers: JSON_HEADERS
@@ -1638,6 +1660,52 @@ export default {
         status: 405,
         headers: JSON_HEADERS
       });
+    }
+
+    if (pathname.startsWith('/api/soundtracks/archive/file/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Soundtracks storage unavailable', { status: 503 });
+      }
+      const relKey = decodeURIComponent(url.pathname.slice('/api/soundtracks/archive/file/'.length));
+      if (!relKey || relKey.includes('..') || relKey.startsWith('/')) {
+        return new Response('Invalid file key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/private/${relKey}`,
+        request,
+        'audio/mpeg',
+        'public, max-age=86400'
+      );
+    }
+
+    if (pathname.startsWith('/api/soundtracks/archive/cover/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.MUSIC_BUCKET) {
+        return new Response('Soundtracks storage unavailable', { status: 503 });
+      }
+      const relKey = decodeURIComponent(url.pathname.slice('/api/soundtracks/archive/cover/'.length));
+      if (!relKey || relKey.includes('..') || relKey.startsWith('/')) {
+        return new Response('Invalid cover key', { status: 400 });
+      }
+      return streamR2Object(
+        env.MUSIC_BUCKET,
+        `soundtracks/private/${relKey}`,
+        request,
+        'image/jpeg',
+        'public, max-age=604800'
+      );
     }
 
     if (pathname.startsWith('/api/soundtracks/file/')) {
