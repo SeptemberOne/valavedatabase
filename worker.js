@@ -319,6 +319,62 @@ function extractYearFromText(text) {
   return match ? match[1] : '';
 }
 
+function detectDossierLanguage(text) {
+  const s = String(text || '');
+  const huDiacritics = (s.match(/[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/g) || []).length;
+  const huWords = (s.match(/\b(és|az|egy|hogy|nem|van|volt|ezt|amely|között|szerint|vagy|már|még|által|mint|csak|után|előtt|korai|fejlesztés|változat)\b/gi) || []).length;
+  const enWords = (s.match(/\b(the|and|that|with|from|this|for|was|were|which|into|early|build|game|version|project|valve|never|around|before|after)\b/gi) || []).length;
+  if (huDiacritics >= 3 || huWords > enWords) return 'hu';
+  return 'en';
+}
+
+async function translateDossierChunk(text, sl, tl) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return text;
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(trimmed)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (!Array.isArray(data) || !Array.isArray(data[0])) throw new Error('Invalid translate response');
+  return data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('');
+}
+
+async function autoTranslateDossier(text) {
+  const srcLang = detectDossierLanguage(text);
+  const dstLang = srcLang === 'hu' ? 'en' : 'hu';
+  try {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = [];
+    for (const line of lines) {
+      if (!line.trim()) {
+        out.push('');
+        continue;
+      }
+      const bullet = line.match(/^(\s*[•\-–—*]\s+)(.*)$/);
+      if (bullet) {
+        out.push(bullet[1] + await translateDossierChunk(bullet[2], srcLang, dstLang));
+      } else {
+        out.push(await translateDossierChunk(line, srcLang, dstLang));
+      }
+    }
+    const translated = out.join('\n');
+    return {
+      ok: true,
+      srcLang,
+      info: srcLang === 'hu' ? text : translated,
+      info_en: srcLang === 'en' ? text : translated
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      srcLang,
+      error: err && err.message ? err.message : 'Translation failed',
+      info: srcLang === 'hu' ? text : text,
+      info_en: srcLang === 'en' ? text : text
+    };
+  }
+}
+
 function computeArchiveCounts(items, categoriesList) {
   const cats = Array.isArray(categoriesList) ? categoriesList : DEFAULT_ARCHIVE_CATEGORIES;
   const counts = {};
@@ -2507,6 +2563,7 @@ export default {
         }
 
         const derivedYear = extractYearFromText(title);
+        const tr = await autoTranslateDossier(info);
 
         const newItem = {
           id: 'dl_archive_' + now + '_' + Math.random().toString(36).slice(2, 6),
@@ -2514,8 +2571,9 @@ export default {
           title_en: title,
           icon: getCategoryDefaultIcon(category),
           downloadUrl: rawUrl,
-          info,
-          info_en: info,
+          info: tr.info,
+          info_en: tr.info_en,
+          translationStatus: tr.ok ? 'ok' : 'pending',
           year: derivedYear,
           category,
           ...(badgeColor ? { badgeColor } : {}),
@@ -2530,7 +2588,8 @@ export default {
           success: true,
           item: newItem,
           items: updatedItems,
-          counts: computeArchiveCounts(updatedItems, categories)
+          counts: computeArchiveCounts(updatedItems, categories),
+          ...(tr.ok ? {} : { translationWarning: 'Original description saved, but automatic translation failed temporarily. Please edit and save again later to generate the second language version.' })
         }), {
           status: 201,
           headers: ADMIN_JSON_HEADERS
@@ -2607,14 +2666,33 @@ export default {
         }
 
         const existing = items[idx];
+        const infoChanged = info !== String(existing.info || '').trim() && info !== String(existing.info_en || '').trim();
+        const needsTranslation = infoChanged || !existing.info || !existing.info_en || String(existing.info).trim() === String(existing.info_en).trim();
+
+        let nextInfo = existing.info;
+        let nextInfoEn = existing.info_en;
+        let trStatus = existing.translationStatus || 'ok';
+        let trWarning = '';
+
+        if (needsTranslation) {
+          const tr = await autoTranslateDossier(info);
+          nextInfo = tr.info;
+          nextInfoEn = tr.info_en;
+          trStatus = tr.ok ? 'ok' : 'pending';
+          if (!tr.ok) {
+            trWarning = 'Original description saved, but automatic translation failed temporarily. Please save again later to generate the second language version.';
+          }
+        }
+
         const updatedItem = {
           ...existing,
           category,
           title,
           title_en: title,
           downloadUrl: rawUrl,
-          info,
-          info_en: info,
+          info: nextInfo,
+          info_en: nextInfoEn,
+          translationStatus: trStatus,
           updatedAt: Date.now()
         };
 
@@ -2640,7 +2718,8 @@ export default {
           success: true,
           item: updatedItem,
           items: updatedItems,
-          counts: computeArchiveCounts(updatedItems, categories)
+          counts: computeArchiveCounts(updatedItems, categories),
+          ...(trWarning ? { translationWarning: trWarning } : {})
         }), {
           status: 200,
           headers: ADMIN_JSON_HEADERS

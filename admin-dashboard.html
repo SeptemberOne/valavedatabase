@@ -2398,7 +2398,11 @@
           archiveDownloadUrl.value = '';
           archiveDossierInput.value = '';
           addColorCtrl.setValue('');
-          setFeedback(archiveFormFeedback, '✓ Archive entry added and counts updated.', 'success');
+          if (data.translationWarning) {
+            setFeedback(archiveFormFeedback, '⚠ ' + data.translationWarning, 'error');
+          } else {
+            setFeedback(archiveFormFeedback, '✓ Archive entry added (EN & HU auto-translated) and counts updated.', 'success');
+          }
         } catch (err) {
           setFeedback(archiveFormFeedback, err.message || 'Error adding entry.', 'error');
         } finally {
@@ -2502,7 +2506,11 @@
           syncAllViews(data);
           loadStats();
           closeEditModal();
-          setFeedback(archiveFormFeedback, '✓ Archive entry updated and counts recalculated.', 'success');
+          if (data.translationWarning) {
+            setFeedback(archiveFormFeedback, '⚠ ' + data.translationWarning, 'error');
+          } else {
+            setFeedback(archiveFormFeedback, '✓ Archive entry updated (EN & HU synced) and counts recalculated.', 'success');
+          }
         } catch (err) {
           setFeedback(editFormFeedback, err.message || 'Error updating entry.', 'error');
         } finally {
