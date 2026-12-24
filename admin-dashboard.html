@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     :root {
       --bg-primary: #0b0f14;
@@ -1073,6 +1074,91 @@
       </div>
     </div>
 
+    <!-- SECTION 6: COMICS MANAGEMENT -->
+    <div class="panel-card" id="comicsManagerSection">
+      <div class="panel-stripe"></div>
+      <div class="panel-header">
+        <div>
+          <div class="panel-section-title">📚 Comics Management</div>
+          <div class="panel-section-subtitle">Upload CBZ/CBR digital comics, manage metadata and covers for the public /comics reader.</div>
+        </div>
+        <div class="count-chip total-chip">
+          Library: <strong id="comicsTotalCount">0</strong> comics
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <form class="archive-form" id="comicUploadForm">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="comicTitleInput">Comic Title</label>
+              <input type="text" id="comicTitleInput" class="form-control" placeholder="e.g. Portal 2: Lab Rat" required />
+            </div>
+            <div class="form-field">
+              <label for="comicCategoryInput">Game / Category</label>
+              <input type="text" id="comicCategoryInput" list="comicCategoryPresets" class="form-control" placeholder="e.g. Portal" required />
+              <datalist id="comicCategoryPresets">
+                <option value="Half-Life"></option>
+                <option value="Portal"></option>
+                <option value="Team Fortress"></option>
+                <option value="Left 4 Dead"></option>
+                <option value="Counter-Strike"></option>
+                <option value="Dota 2"></option>
+                <option value="Deadlock"></option>
+                <option value="Valve"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="comicFileInput">Comic Archive (.cbz or .cbr)</label>
+              <input type="file" id="comicFileInput" class="form-control" accept=".cbz,.cbr" required />
+            </div>
+            <div class="form-field">
+              <label for="comicCoverInput">Cover Image (optional — auto-generated from page 1 if omitted)</label>
+              <input type="file" id="comicCoverInput" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+            </div>
+          </div>
+
+          <div id="comicUploadProgressWrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);font-family:'JetBrains Mono',monospace;">
+              <span id="comicUploadProgressLabel">Uploading...</span>
+              <span id="comicUploadProgressPct">0%</span>
+            </div>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" id="comicUploadProgressBar" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <div class="feedback-msg" id="comicUploadFeedback" role="status" aria-live="polite"></div>
+            <button type="submit" class="btn-primary" id="comicUploadBtn">⬆ Upload Comic</button>
+          </div>
+        </form>
+
+        <div class="feedback-msg" id="comicsTableFeedback" role="status" aria-live="polite"></div>
+
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Cover</th>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Format</th>
+                <th>Size</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminComicsTableBody">
+              <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Loading comics library...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- SECTION 5: MUSIC MANAGEMENT -->
     <div class="panel-card" id="musicManagerSection">
       <div class="panel-stripe"></div>
@@ -1225,6 +1311,51 @@
         <div class="feedback-msg" id="saveFeedback" role="status" aria-live="polite"></div>
         <button type="button" class="btn-primary" id="saveBtn">Save Changes</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit Comic Modal -->
+  <div class="modal-backdrop" id="editComicModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Edit / Replace Comic</h3>
+        <button type="button" class="modal-close" id="closeEditComicModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="editComicForm">
+        <div class="modal-body">
+          <input type="hidden" id="editComicId" />
+          <div class="form-field">
+            <label for="editComicTitle">Comic Title</label>
+            <input type="text" id="editComicTitle" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editComicCategory">Game / Category</label>
+            <input type="text" id="editComicCategory" list="comicCategoryPresets" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label for="editComicFile">Replace Archive File (optional, .cbz / .cbr)</label>
+            <input type="file" id="editComicFile" class="form-control" accept=".cbz,.cbr" />
+          </div>
+          <div class="form-field">
+            <label for="editComicCover">Replace Cover Image (optional)</label>
+            <input type="file" id="editComicCover" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+          </div>
+          <div id="editComicProgressWrap" style="display:none;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-secondary);font-family:'JetBrains Mono',monospace;">
+              <span id="editComicProgressLabel">Uploading...</span>
+              <span id="editComicProgressPct">0%</span>
+            </div>
+            <div class="dist-bar-track">
+              <div class="dist-bar-fill" id="editComicProgressBar" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="feedback-msg" id="editComicFeedback" role="status" aria-live="polite"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelEditComicBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveEditComicBtn">Save Comic</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -2548,9 +2679,351 @@
         }
       });
 
+      // Comics Management
+      const comicsTotalCount = document.getElementById('comicsTotalCount');
+      const comicUploadForm = document.getElementById('comicUploadForm');
+      const comicTitleInput = document.getElementById('comicTitleInput');
+      const comicCategoryInput = document.getElementById('comicCategoryInput');
+      const comicFileInput = document.getElementById('comicFileInput');
+      const comicCoverInput = document.getElementById('comicCoverInput');
+      const comicUploadBtn = document.getElementById('comicUploadBtn');
+      const comicUploadFeedback = document.getElementById('comicUploadFeedback');
+      const comicUploadProgressWrap = document.getElementById('comicUploadProgressWrap');
+      const comicUploadProgressLabel = document.getElementById('comicUploadProgressLabel');
+      const comicUploadProgressPct = document.getElementById('comicUploadProgressPct');
+      const comicUploadProgressBar = document.getElementById('comicUploadProgressBar');
+      const comicsTableFeedback = document.getElementById('comicsTableFeedback');
+      const adminComicsTableBody = document.getElementById('adminComicsTableBody');
+
+      const editComicModal = document.getElementById('editComicModal');
+      const editComicForm = document.getElementById('editComicForm');
+      const editComicId = document.getElementById('editComicId');
+      const editComicTitle = document.getElementById('editComicTitle');
+      const editComicCategory = document.getElementById('editComicCategory');
+      const editComicFile = document.getElementById('editComicFile');
+      const editComicCover = document.getElementById('editComicCover');
+      const editComicProgressWrap = document.getElementById('editComicProgressWrap');
+      const editComicProgressLabel = document.getElementById('editComicProgressLabel');
+      const editComicProgressPct = document.getElementById('editComicProgressPct');
+      const editComicProgressBar = document.getElementById('editComicProgressBar');
+      const editComicFeedback = document.getElementById('editComicFeedback');
+      const saveEditComicBtn = document.getElementById('saveEditComicBtn');
+
+      let currentComics = [];
+
+      function formatComicBytes(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      async function generateCoverBlobFromComic(file) {
+        const lower = String(file.name || '').toLowerCase();
+        const imgExtRe = /\.(jpe?g|png|webp|gif|bmp)$/i;
+        const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        let firstImageBlob = null;
+
+        try {
+          const buf = await file.arrayBuffer();
+          if (lower.endsWith('.cbz') && window.JSZip) {
+            const zip = await window.JSZip.loadAsync(buf);
+            const names = Object.keys(zip.files)
+              .filter((n) => !zip.files[n].dir && imgExtRe.test(n) && !n.includes('__MACOSX/'))
+              .sort(natural);
+            if (names.length) {
+              const u8 = await zip.file(names[0]).async('uint8array');
+              firstImageBlob = new Blob([u8], { type: 'image/jpeg' });
+            }
+          } else if (lower.endsWith('.cbr')) {
+            const [mod, wasmBuf] = await Promise.all([
+              import('https://esm.sh/node-unrar-js@2.0.2'),
+              fetch('https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/esm/js/unrar.wasm').then((r) => r.arrayBuffer())
+            ]);
+            const extractor = await mod.createExtractorFromData({ wasmBinary: wasmBuf, data: buf });
+            const list = extractor.getFileList();
+            const names = [...list.fileHeaders]
+              .filter((fh) => !fh.flags.directory && imgExtRe.test(fh.name))
+              .map((fh) => fh.name)
+              .sort(natural);
+            if (names.length) {
+              const ext2 = await mod.createExtractorFromData({ wasmBinary: wasmBuf, data: buf });
+              const files = [...ext2.extract({ files: [names[0]] }).files];
+              if (files.length && files[0].extraction) {
+                firstImageBlob = new Blob([files[0].extraction], { type: 'image/jpeg' });
+              }
+            }
+          }
+          if (!firstImageBlob) return null;
+
+          const bitmapUrl = URL.createObjectURL(firstImageBlob);
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = bitmapUrl;
+          });
+          URL.revokeObjectURL(bitmapUrl);
+
+          const maxW = 400;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.84));
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function uploadFormWithProgress(url, formData, onProgress) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', url, true);
+          xhr.withCredentials = true;
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable && onProgress) {
+              onProgress(Math.round((e.loaded / e.total) * 100));
+            }
+          });
+          xhr.addEventListener('load', () => {
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+            if (xhr.status === 401) {
+              window.location.replace('/admin');
+              reject(new Error('Unauthorized'));
+              return;
+            }
+            if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+              resolve(data);
+            } else {
+              reject(new Error(data.error || `Upload failed (${xhr.status})`));
+            }
+          });
+          xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
+          xhr.send(formData);
+        });
+      }
+
+      function renderComicsTable() {
+        comicsTotalCount.textContent = String(currentComics.length);
+        if (!currentComics.length) {
+          adminComicsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No comics uploaded yet. Upload a .cbz or .cbr file above.</td></tr>';
+          return;
+        }
+        adminComicsTableBody.innerHTML = currentComics.map((c) => {
+          const safeId = escapeHtml(c.id);
+          const safeTitle = escapeHtml(c.title || c.filename || c.id);
+          const safeCat = escapeHtml(c.category || 'Valve');
+          const safeFmt = escapeHtml((c.format || 'cbz').toUpperCase());
+          const sizeStr = formatComicBytes(c.size);
+          const coverHtml = c.coverUrl
+            ? `<img src="${escapeHtml(c.coverUrl)}" alt="${safeTitle}" style="width:42px;height:58px;object-fit:cover;border-radius:4px;border:1px solid #26394e;display:block;" />`
+            : `<div style="width:42px;height:58px;border-radius:4px;background:#141f2c;border:1px solid #26394e;display:flex;align-items:center;justify-content:center;font-size:0.65rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace;">${safeFmt}</div>`;
+          return `
+            <tr>
+              <td>${coverHtml}</td>
+              <td class="title-cell">${safeTitle}</td>
+              <td><span class="cat-pill">${safeCat}</span></td>
+              <td><span class="system-badge">${safeFmt}</span></td>
+              <td class="date-cell">${escapeHtml(sizeStr)}</td>
+              <td>
+                <div class="action-btns">
+                  <button type="button" class="btn-sm btn-edit" data-comic-edit="${safeId}">Edit</button>
+                  <button type="button" class="btn-sm btn-delete" data-comic-delete="${safeId}">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadComics() {
+        try {
+          const res = await fetch('/api/admin/comics', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.replace('/admin'); return; }
+          if (!res.ok) throw new Error('Failed to load comics');
+          const data = await res.json();
+          currentComics = Array.isArray(data.comics) ? data.comics : [];
+          renderComicsTable();
+        } catch (_) {
+          adminComicsTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load comics library.</td></tr>';
+        }
+      }
+
+      comicUploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = comicFileInput.files && comicFileInput.files[0];
+        const title = comicTitleInput.value.trim();
+        const category = comicCategoryInput.value.trim() || 'Valve';
+        if (!file || !title) {
+          setFeedback(comicUploadFeedback, 'Title and comic file (.cbz/.cbr) are required.', 'error');
+          return;
+        }
+
+        comicUploadBtn.disabled = true;
+        comicUploadBtn.textContent = 'Preparing...';
+        setFeedback(comicUploadFeedback, '', '');
+        comicUploadProgressWrap.style.display = 'flex';
+        comicUploadProgressBar.style.width = '0%';
+        comicUploadProgressPct.textContent = '0%';
+        comicUploadProgressLabel.textContent = 'Generating cover preview...';
+
+        try {
+          const formData = new FormData();
+          formData.append('title', title);
+          formData.append('category', category);
+          formData.append('file', file);
+
+          let coverFile = comicCoverInput.files && comicCoverInput.files[0];
+          if (!coverFile) {
+            const autoCover = await generateCoverBlobFromComic(file);
+            if (autoCover) {
+              coverFile = new File([autoCover], 'cover.jpg', { type: 'image/jpeg' });
+            }
+          }
+          if (coverFile) formData.append('cover', coverFile);
+
+          comicUploadProgressLabel.textContent = 'Uploading comic archive...';
+          comicUploadBtn.textContent = 'Uploading...';
+
+          const data = await uploadFormWithProgress('/api/admin/comics/upload', formData, (pct) => {
+            comicUploadProgressBar.style.width = `${pct}%`;
+            comicUploadProgressPct.textContent = `${pct}%`;
+          });
+          currentComics = Array.isArray(data.comics) ? data.comics : [];
+          renderComicsTable();
+          comicTitleInput.value = '';
+          comicCategoryInput.value = '';
+          comicFileInput.value = '';
+          comicCoverInput.value = '';
+          setFeedback(comicUploadFeedback, '✓ Comic uploaded and published to /comics.', 'success');
+        } catch (err) {
+          setFeedback(comicUploadFeedback, err.message || 'Upload failed.', 'error');
+        } finally {
+          comicUploadBtn.disabled = false;
+          comicUploadBtn.textContent = '⬆ Upload Comic';
+          setTimeout(() => { comicUploadProgressWrap.style.display = 'none'; }, 1200);
+        }
+      });
+
+      adminComicsTableBody.addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('button[data-comic-edit]');
+        if (editBtn) {
+          const id = editBtn.getAttribute('data-comic-edit');
+          const comic = currentComics.find((c) => c && c.id === id);
+          if (!comic) return;
+          editComicId.value = comic.id;
+          editComicTitle.value = comic.title || '';
+          editComicCategory.value = comic.category || 'Valve';
+          editComicFile.value = '';
+          editComicCover.value = '';
+          editComicProgressWrap.style.display = 'none';
+          setFeedback(editComicFeedback, '', '');
+          editComicModal.classList.add('active');
+          return;
+        }
+
+        const delBtn = e.target.closest('button[data-comic-delete]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-comic-delete');
+          const comic = currentComics.find((c) => c && c.id === id);
+          const label = comic ? comic.title : id;
+          if (!window.confirm(`Delete "${label}" and its stored archive file permanently from the Comics Library?`)) return;
+
+          delBtn.disabled = true;
+          try {
+            const res = await fetch('/api/admin/comics?id=' + encodeURIComponent(id), {
+              method: 'DELETE',
+              credentials: 'same-origin'
+            });
+            if (res.status === 401) { window.location.replace('/admin'); return; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
+            currentComics = Array.isArray(data.comics) ? data.comics : [];
+            renderComicsTable();
+            setFeedback(comicsTableFeedback, '✓ Comic and stored archive deleted.', 'success');
+          } catch (err) {
+            setFeedback(comicsTableFeedback, err.message || 'Error deleting comic.', 'error');
+            delBtn.disabled = false;
+          }
+        }
+      });
+
+      function closeEditComicModal() { editComicModal.classList.remove('active'); }
+      document.getElementById('closeEditComicModalBtn').addEventListener('click', closeEditComicModal);
+      document.getElementById('cancelEditComicBtn').addEventListener('click', closeEditComicModal);
+      editComicModal.addEventListener('click', (e) => { if (e.target === editComicModal) closeEditComicModal(); });
+
+      editComicForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = editComicId.value;
+        const title = editComicTitle.value.trim();
+        const category = editComicCategory.value.trim() || 'Valve';
+        const newArchive = editComicFile.files && editComicFile.files[0];
+        const newCover = editComicCover.files && editComicCover.files[0];
+
+        if (!title) {
+          setFeedback(editComicFeedback, 'Comic title is required.', 'error');
+          return;
+        }
+
+        saveEditComicBtn.disabled = true;
+        saveEditComicBtn.textContent = 'Saving...';
+        try {
+          if (newArchive || newCover) {
+            const formData = new FormData();
+            formData.append('id', id);
+            formData.append('title', title);
+            formData.append('category', category);
+            if (newArchive) formData.append('file', newArchive);
+            let coverToSend = newCover;
+            if (!coverToSend && newArchive) {
+              const autoCover = await generateCoverBlobFromComic(newArchive);
+              if (autoCover) coverToSend = new File([autoCover], 'cover.jpg', { type: 'image/jpeg' });
+            }
+            if (coverToSend) formData.append('cover', coverToSend);
+
+            editComicProgressWrap.style.display = 'flex';
+            editComicProgressBar.style.width = '0%';
+            editComicProgressPct.textContent = '0%';
+            editComicProgressLabel.textContent = 'Uploading replacement file...';
+
+            const data = await uploadFormWithProgress('/api/admin/comics/replace', formData, (pct) => {
+              editComicProgressBar.style.width = `${pct}%`;
+              editComicProgressPct.textContent = `${pct}%`;
+            });
+            currentComics = Array.isArray(data.comics) ? data.comics : [];
+          } else {
+            const res = await fetch('/api/admin/comics', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ id, title, category })
+            });
+            if (res.status === 401) { window.location.replace('/admin'); return; }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update comic');
+            currentComics = Array.isArray(data.comics) ? data.comics : [];
+          }
+          renderComicsTable();
+          closeEditComicModal();
+          setFeedback(comicsTableFeedback, '✓ Comic updated.', 'success');
+        } catch (err) {
+          setFeedback(editComicFeedback, err.message || 'Error updating comic.', 'error');
+        } finally {
+          saveEditComicBtn.disabled = false;
+          saveEditComicBtn.textContent = 'Save Comic';
+          editComicProgressWrap.style.display = 'none';
+        }
+      });
+
       loadStats();
       loadSettings();
       loadMusicSettings();
+      loadComics();
       loadArchiveAndCategories();
     })();
   </script>

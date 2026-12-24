@@ -107,6 +107,83 @@ function buildPublicMusicPayload(settings) {
   };
 }
 
+async function getComicsLibrary(env) {
+  if (env && env.NEWS_KV) {
+    try {
+      const raw = await env.NEWS_KV.get('comics_library');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+  }
+  return [];
+}
+
+function sanitizeComicFileExt(filename) {
+  const lower = String(filename || '').toLowerCase();
+  if (lower.endsWith('.cbz')) return 'cbz';
+  if (lower.endsWith('.cbr')) return 'cbr';
+  return null;
+}
+
+function sanitizeCoverExt(filename, mimeType) {
+  const lower = String(filename || '').toLowerCase();
+  const mime = String(mimeType || '').toLowerCase();
+  if (lower.endsWith('.webp') || mime === 'image/webp') return { ext: 'webp', contentType: 'image/webp' };
+  if (lower.endsWith('.png') || mime === 'image/png') return { ext: 'png', contentType: 'image/png' };
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || mime === 'image/jpeg') return { ext: 'jpg', contentType: 'image/jpeg' };
+  return null;
+}
+
+function sortComicsList(comics) {
+  return [...comics].sort((a, b) => {
+    const oa = typeof a.order === 'number' ? a.order : 999999;
+    const ob = typeof b.order === 'number' ? b.order : 999999;
+    if (oa !== ob) return oa - ob;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+}
+
+async function streamR2Object(bucket, r2Key, request, fallbackContentType, cacheControl) {
+  const rangeHeader = request.headers.get('range');
+  let object;
+  try {
+    object = rangeHeader
+      ? await bucket.get(r2Key, { range: request.headers })
+      : await bucket.get(r2Key);
+  } catch (_) {
+    object = await bucket.get(r2Key);
+  }
+  if (!object) {
+    return new Response('Not found', { status: 404 });
+  }
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  if (!headers.get('content-type')) headers.set('content-type', fallbackContentType);
+  headers.set('etag', object.httpEtag);
+  headers.set('accept-ranges', 'bytes');
+  headers.set('cache-control', cacheControl);
+  headers.set('access-control-allow-origin', '*');
+
+  if (object.range && rangeHeader) {
+    const offset = object.range.offset ?? 0;
+    const length = object.range.length ?? object.size;
+    const end = offset + length - 1;
+    headers.set('content-range', `bytes ${offset}-${end}/${object.size}`);
+    headers.set('content-length', String(length));
+    return new Response(request.method === 'HEAD' ? null : object.body, {
+      status: 206,
+      headers
+    });
+  }
+  headers.set('content-length', String(object.size));
+  return new Response(request.method === 'HEAD' ? null : object.body, {
+    status: 200,
+    headers
+  });
+}
+
 const PROTECTED_SYSTEM_CATEGORY = {
   id: 'all',
   name: 'Összes',
@@ -1135,6 +1212,376 @@ export default {
       });
     }
 
+    // 6.5d PUBLIC COMICS LIBRARY API & R2 STREAMING (/api/comics, /api/comics/file/*, /api/comics/cover/*)
+    if (pathname === '/api/comics') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method === 'GET') {
+        const comics = sortComicsList(await getComicsLibrary(env));
+        return new Response(JSON.stringify({ comics }), {
+          status: 200,
+          headers: JSON_HEADERS
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: JSON_HEADERS
+      });
+    }
+
+    if (pathname.startsWith('/api/comics/file/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.COMICS_BUCKET) {
+        return new Response('Comics storage unavailable', { status: 503 });
+      }
+      const rawKey = decodeURIComponent(url.pathname.slice('/api/comics/file/'.length));
+      if (!/^[a-zA-Z0-9._-]+$/.test(rawKey) || rawKey.includes('..')) {
+        return new Response('Invalid file key', { status: 400 });
+      }
+      return streamR2Object(
+        env.COMICS_BUCKET,
+        `archives/${rawKey}`,
+        request,
+        'application/octet-stream',
+        'public, max-age=86400'
+      );
+    }
+
+    if (pathname.startsWith('/api/comics/cover/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405 });
+      }
+      if (!env || !env.COMICS_BUCKET) {
+        return new Response('Comics storage unavailable', { status: 503 });
+      }
+      const rawKey = decodeURIComponent(url.pathname.slice('/api/comics/cover/'.length));
+      if (!/^[a-zA-Z0-9._-]+$/.test(rawKey) || rawKey.includes('..')) {
+        return new Response('Invalid cover key', { status: 400 });
+      }
+      return streamR2Object(
+        env.COMICS_BUCKET,
+        `covers/${rawKey}`,
+        request,
+        'image/jpeg',
+        'public, max-age=604800'
+      );
+    }
+
+    // 6.5e ADMIN COMICS MANAGEMENT API (/api/admin/comics, /upload, /replace)
+    if (pathname === '/api/admin/comics') {
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV) {
+        return new Response(JSON.stringify({ error: 'Storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'GET') {
+        const comics = sortComicsList(await getComicsLibrary(env));
+        return new Response(JSON.stringify({ comics }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'PUT') {
+        let body = {};
+        try {
+          body = await request.json();
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const category = typeof body.category === 'string' ? body.category.trim() : '';
+        if (!id || !title) {
+          return new Response(JSON.stringify({ error: 'Comic id and title are required.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const comics = await getComicsLibrary(env);
+        const idx = comics.findIndex((c) => c && c.id === id);
+        if (idx === -1) {
+          return new Response(JSON.stringify({ error: 'Comic not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const updatedItem = {
+          ...comics[idx],
+          title: title.slice(0, 160),
+          category: (category || 'Valve').slice(0, 64),
+          updatedAt: Date.now()
+        };
+        if (typeof body.order === 'number' && isFinite(body.order)) {
+          updatedItem.order = body.order;
+        }
+        const nextComics = [...comics];
+        nextComics[idx] = updatedItem;
+        await env.NEWS_KV.put('comics_library', JSON.stringify(nextComics));
+
+        return new Response(JSON.stringify({
+          success: true,
+          comic: updatedItem,
+          comics: sortComicsList(nextComics)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      if (request.method === 'DELETE') {
+        let id = (url.searchParams.get('id') || '').trim();
+        if (!id) {
+          try {
+            const body = await request.json();
+            id = body && body.id ? String(body.id).trim() : '';
+          } catch (_) {}
+        }
+        if (!id) {
+          return new Response(JSON.stringify({ error: 'Missing comic id.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        const comics = await getComicsLibrary(env);
+        const target = comics.find((c) => c && c.id === id);
+        if (!target) {
+          return new Response(JSON.stringify({ error: 'Comic not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+
+        if (env.COMICS_BUCKET) {
+          if (target.r2Key) {
+            try { await env.COMICS_BUCKET.delete(target.r2Key); } catch (_) {}
+          }
+          if (target.coverKey) {
+            try { await env.COMICS_BUCKET.delete(target.coverKey); } catch (_) {}
+          }
+        }
+
+        const nextComics = comics.filter((c) => c && c.id !== id);
+        await env.NEWS_KV.put('comics_library', JSON.stringify(nextComics));
+
+        return new Response(JSON.stringify({
+          success: true,
+          comics: sortComicsList(nextComics)
+        }), {
+          status: 200,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
+    if (pathname === '/api/admin/comics/upload' || pathname === '/api/admin/comics/replace') {
+      const isReplace = pathname === '/api/admin/comics/replace';
+      const verified = await verifyAdminSession(request, env);
+      if (!verified) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+      if (!env || !env.NEWS_KV || !env.COMICS_BUCKET) {
+        return new Response(JSON.stringify({ error: 'Comics storage backend unavailable' }), {
+          status: 503,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let formData;
+      try {
+        formData = await request.formData();
+      } catch (_) {
+        return new Response(JSON.stringify({ error: 'Invalid multipart form data' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      const comics = await getComicsLibrary(env);
+      let existingIndex = -1;
+      let existingComic = null;
+
+      if (isReplace) {
+        const targetId = String(formData.get('id') || '').trim();
+        existingIndex = comics.findIndex((c) => c && c.id === targetId);
+        if (existingIndex === -1) {
+          return new Response(JSON.stringify({ error: 'Comic not found.' }), {
+            status: 404,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        existingComic = comics[existingIndex];
+      }
+
+      const file = formData.get('file');
+      const hasArchiveFile = file && typeof file !== 'string' && file.name && file.size > 0;
+
+      if (!isReplace && !hasArchiveFile) {
+        return new Response(JSON.stringify({ error: 'Please select a .cbz or .cbr comic archive to upload.' }), {
+          status: 400,
+          headers: ADMIN_JSON_HEADERS
+        });
+      }
+
+      let newExt = existingComic ? existingComic.format : null;
+      let originalName = existingComic ? existingComic.filename : '';
+      let archiveSize = existingComic ? existingComic.size : 0;
+
+      if (hasArchiveFile) {
+        originalName = String(file.name).trim();
+        newExt = sanitizeComicFileExt(originalName);
+        if (!newExt) {
+          return new Response(JSON.stringify({ error: 'Only .cbz and .cbr comic archives are supported.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        if (file.size > 120 * 1024 * 1024) {
+          return new Response(JSON.stringify({ error: 'Archive size exceeds the 120 MB upload limit.' }), {
+            status: 400,
+            headers: ADMIN_JSON_HEADERS
+          });
+        }
+        archiveSize = file.size;
+      }
+
+      const now = Date.now();
+      const id = isReplace
+        ? existingComic.id
+        : `comic-${now}-${Math.random().toString(36).slice(2, 8)}`;
+
+      let r2Key = existingComic ? existingComic.r2Key : '';
+      let fileUrl = existingComic ? existingComic.fileUrl : '';
+
+      if (hasArchiveFile) {
+        const archiveFileKey = `${id}-${now}.${newExt}`;
+        const nextR2Key = `archives/${archiveFileKey}`;
+        const contentType = newExt === 'cbz' ? 'application/vnd.comicbook+zip' : 'application/vnd.comicbook-rar';
+        const archiveBuf = await file.arrayBuffer();
+        await env.COMICS_BUCKET.put(nextR2Key, archiveBuf, {
+          httpMetadata: { contentType },
+          customMetadata: { originalName }
+        });
+        if (isReplace && existingComic.r2Key && existingComic.r2Key !== nextR2Key) {
+          try { await env.COMICS_BUCKET.delete(existingComic.r2Key); } catch (_) {}
+        }
+        r2Key = nextR2Key;
+        fileUrl = `/api/comics/file/${encodeURIComponent(archiveFileKey)}`;
+      }
+
+      let coverKey = existingComic ? (existingComic.coverKey || '') : '';
+      let coverUrl = existingComic ? (existingComic.coverUrl || '') : '';
+      const coverFile = formData.get('cover');
+      if (coverFile && typeof coverFile !== 'string' && coverFile.size > 0) {
+        const covMeta = sanitizeCoverExt(coverFile.name, coverFile.type);
+        if (covMeta && coverFile.size <= 10 * 1024 * 1024) {
+          const nextCoverFileKey = `${id}-${now}.${covMeta.ext}`;
+          const nextCoverKey = `covers/${nextCoverFileKey}`;
+          const coverBuf = await coverFile.arrayBuffer();
+          await env.COMICS_BUCKET.put(nextCoverKey, coverBuf, {
+            httpMetadata: { contentType: covMeta.contentType }
+          });
+          if (isReplace && existingComic.coverKey && existingComic.coverKey !== nextCoverKey) {
+            try { await env.COMICS_BUCKET.delete(existingComic.coverKey); } catch (_) {}
+          }
+          coverKey = nextCoverKey;
+          coverUrl = `/api/comics/cover/${encodeURIComponent(nextCoverFileKey)}`;
+        }
+      }
+
+      const rawTitle = String(formData.get('title') || '').trim();
+      const rawCategory = String(formData.get('category') || '').trim();
+      const fallbackTitle = originalName.replace(/\.(cbz|cbr)$/i, '').trim() || id;
+      const finalTitle = (rawTitle || (existingComic ? existingComic.title : fallbackTitle)).slice(0, 160);
+      const finalCategory = (rawCategory || (existingComic ? existingComic.category : 'Valve')).slice(0, 64);
+
+      const savedComic = isReplace
+        ? {
+            ...existingComic,
+            title: finalTitle,
+            category: finalCategory,
+            format: newExt,
+            filename: originalName,
+            size: archiveSize,
+            r2Key,
+            fileUrl,
+            coverKey,
+            coverUrl,
+            updatedAt: now
+          }
+        : {
+            id,
+            title: finalTitle,
+            category: finalCategory,
+            format: newExt,
+            filename: originalName,
+            size: archiveSize,
+            r2Key,
+            fileUrl,
+            coverKey,
+            coverUrl,
+            order: comics.length,
+            createdAt: now,
+            updatedAt: now
+          };
+
+      const nextComics = [...comics];
+      if (isReplace) {
+        nextComics[existingIndex] = savedComic;
+      } else {
+        nextComics.push(savedComic);
+      }
+      await env.NEWS_KV.put('comics_library', JSON.stringify(nextComics));
+
+      return new Response(JSON.stringify({
+        success: true,
+        comic: savedComic,
+        comics: sortComicsList(nextComics)
+      }), {
+        status: isReplace ? 200 : 201,
+        headers: ADMIN_JSON_HEADERS
+      });
+    }
+
     // 6.6 ADMIN AUTHENTICATION & SETTINGS API (/api/admin/*)
     if (pathname === '/api/admin/login') {
       if (request.method !== 'POST') {
@@ -2070,7 +2517,14 @@ export default {
       }
     }
 
-    // 6.8 TIMELINE ROUTE SUPPORT (/timeline, /timeline/)
+    // 6.8 TIMELINE & COMICS ROUTE SUPPORT (/timeline, /comics)
+    if (pathname === '/comics' || pathname === '/comics/') {
+      if (env && env.ASSETS) {
+        const comicsUrl = new URL('/comics.html', request.url);
+        return env.ASSETS.fetch(new Request(comicsUrl, request));
+      }
+    }
+
     if (pathname === '/timeline' || pathname === '/timeline/' || pathname.startsWith('/timeline/')) {
       if (env && env.ASSETS) {
         const indexUrl = new URL('/', request.url);

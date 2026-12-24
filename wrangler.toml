@@ -14,3 +14,7 @@ id = "2323d09c58d24a288af36bea9400dbf4"
 [[r2_buckets]]
 binding = "MUSIC_BUCKET"
 bucket_name = "valve-database-music"
+
+[[r2_buckets]]
+binding = "COMICS_BUCKET"
+bucket_name = "valve-database-comics"
