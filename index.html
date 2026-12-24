@@ -4645,38 +4645,42 @@
 
   <!-- Sector 17: Sled Run Playable Modal -->
   <div class="sled-modal-backdrop" id="sledModalBackdrop" role="dialog" aria-modal="true" aria-label="Sector 17: Sled Run">
-    <div class="sled-modal-card">
+    <div class="sled-modal-card" style="max-width:900px;border-color:#2f4c69;box-shadow:0 30px 90px rgba(0,0,0,0.9),0 0 40px rgba(102,192,244,0.12);">
       <div class="xmas-stripe"></div>
-      <div class="sled-modal-head">
-        <div class="sled-modal-title"><span>λ</span> Sector 17: Sled Run</div>
-        <div class="sled-hud-strip">
-          <span>SECTOR <strong id="sledHudSector">1/3</strong></span>
-          <span>SCORE <strong id="sledHudScore">0</strong></span>
-          <span>COMBO <strong id="sledHudCombo" style="color:#ffb36b;">x1</strong></span>
-          <span>SHIELD <strong id="sledHudLives" style="color:#e63946;">♥♥♥</strong></span>
-          <button type="button" class="hud-btn" id="sledMuteBtn" style="padding:2px 8px;">🔊</button>
-          <button type="button" class="hud-btn" id="sledCloseBtn" style="padding:2px 9px;">✕</button>
+      <div class="sled-modal-head" style="background:linear-gradient(90deg,#0c141d 0%,#142130 50%,#1b1318 100%);padding:11px 18px;">
+        <div class="sled-modal-title" style="letter-spacing:0.9px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:4px;background:#ff7700;color:#0b0f14;font-weight:900;box-shadow:0 0 12px rgba(255,119,0,0.55);">λ</span>
+          <span>Sector 17: Sled Run</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:0.62rem;color:#66c0f4;border:1px solid rgba(102,192,244,0.35);padding:2px 6px;border-radius:3px;letter-spacing:0.8px;">CITY 17 // XMAS</span>
+        </div>
+        <div class="sled-hud-strip" style="gap:10px;">
+          <span style="background:#0a1119;border:1px solid #22354a;padding:3px 9px;border-radius:4px;">SEC <strong id="sledHudSector" style="color:#66c0f4;">1/3</strong></span>
+          <span style="background:#0a1119;border:1px solid #22354a;padding:3px 9px;border-radius:4px;">SCORE <strong id="sledHudScore" style="color:#fff;">0</strong></span>
+          <span style="background:#0a1119;border:1px solid #22354a;padding:3px 9px;border-radius:4px;">MULT <strong id="sledHudCombo" style="color:#ff9933;">x1</strong></span>
+          <span style="background:#0a1119;border:1px solid #22354a;padding:3px 9px;border-radius:4px;">HEV <strong id="sledHudLives" style="color:#34d399;letter-spacing:2px;">■■■</strong></span>
+          <button type="button" class="hud-btn" id="sledPauseBtn" title="Pause (P)" style="padding:3px 9px;">❚❚</button>
+          <button type="button" class="hud-btn" id="sledMuteBtn" title="Audio" style="padding:3px 9px;">SFX</button>
+          <button type="button" class="hud-btn" id="sledCloseBtn" title="Close (Esc)" style="padding:3px 9px;">✕</button>
         </div>
       </div>
-      <div class="sled-canvas-wrap">
+      <div class="sled-canvas-wrap" style="max-height:72vh;">
         <canvas id="sledGameCanvas" width="800" height="500"></canvas>
-        <div class="sled-overlay" id="sledOverlay">
-          <div style="font-size:2.2rem;">🎄λ🛷</div>
-          <h2 style="font-family:'Chakra Petch',sans-serif;font-size:1.75rem;color:#fff;text-transform:uppercase;letter-spacing:0.6px;" id="sledOverlayTitle">Sector 17: Sled Run</h2>
-          <p class="sled-quip" id="sledOverlayQuip">"Testing indicates morale drops 42% without mandatory holiday cheer. Catch the crates. Avoid the turrets. Try not to explode."</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#9cc2df;">
-            <span>🎁 Gifts: +100</span>
-            <span>🧊 Cube: +180</span>
-            <span>🦀 Headcrab: Dodge!</span>
-            <span>⚡ Pulse: Magnet + Zap + Launch</span>
-            <span>🎫 Golden Ticket: Secret!</span>
+        <div class="sled-overlay" id="sledOverlay" style="background:radial-gradient(circle at center,rgba(8,18,30,0.72) 0%,rgba(4,9,15,0.92) 100%);">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;letter-spacing:2px;color:#66c0f4;text-transform:uppercase;border:1px solid rgba(102,192,244,0.35);padding:3px 12px;border-radius:20px;background:rgba(102,192,244,0.08);">Aperture × Black Mesa Winter Protocol</div>
+          <h2 style="font-family:'Chakra Petch',sans-serif;font-size:2.15rem;color:#fff;text-transform:uppercase;letter-spacing:1.2px;text-shadow:0 0 24px rgba(255,119,0,0.45);" id="sledOverlayTitle">Sector 17: Sled Run</h2>
+          <p class="sled-quip" id="sledOverlayQuip">"Testing indicates morale drops 42% without mandatory holiday cheer. Deliver the crates across City 17. Avoid the turrets. Try not to explode."</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:#b2cee3;">
+            <span style="background:rgba(16,26,38,0.85);border:1px solid #284058;padding:4px 9px;border-radius:4px;">GIFTS +100</span>
+            <span style="background:rgba(16,26,38,0.85);border:1px solid #284058;padding:4px 9px;border-radius:4px;">COMPANION CUBE +180</span>
+            <span style="background:rgba(16,26,38,0.85);border:1px solid #284058;padding:4px 9px;border-radius:4px;">PULSE: MAGNET / ZAP / LAUNCH</span>
+            <span style="background:rgba(16,26,38,0.85);border:1px solid rgba(250,204,21,0.45);color:#fde047;padding:4px 9px;border-radius:4px;">SECRET GOLDEN TICKET +500</span>
           </div>
-          <button type="button" class="btn-xmas-play" id="sledStartBtn" style="flex:0 0 auto;padding:12px 30px;font-size:1rem;">▶ Launch Mission</button>
+          <button type="button" class="btn-xmas-play" id="sledStartBtn" style="flex:0 0 auto;padding:13px 34px;font-size:1.02rem;box-shadow:0 0 26px rgba(255,119,0,0.35);">▶ Launch Mission</button>
         </div>
       </div>
       <div class="sled-controls-foot">
-        <span>Desktop: A/D or ←/→ or Mouse • Space / Click: Gravity Pulse</span>
-        <span id="sledFooterBest">Global Best: 0</span>
+        <span>A/D or ←/→ or Drag • Space / Click: Gravity Pulse • P: Pause</span>
+        <span id="sledFooterBest" style="color:#ffb36b;">Global Best: 0</span>
       </div>
     </div>
   </div>
@@ -10681,71 +10685,102 @@
         });
       };
 
-      // Animated mini preview canvas on sidebar card
+      // Animated mini preview canvas on sidebar card (City 17 + Citadel + lights)
       function initPreviewCanvas() {
         const cv = document.getElementById('sledPreviewCanvas');
         if (!cv) return;
         const ctx = cv.getContext('2d');
-        const flakes = Array.from({ length: 38 }, () => ({
-          x: Math.random() * cv.width, y: Math.random() * cv.height,
-          r: 1 + Math.random() * 2.2, s: 0.4 + Math.random() * 1.1
+        const pw = cv.width, ph = cv.height;
+        const flakes = Array.from({ length: 42 }, () => ({
+          x: Math.random() * pw, y: Math.random() * ph,
+          r: 0.9 + Math.random() * 2.1, s: 0.45 + Math.random() * 1.15
         }));
         let t = 0;
         function draw() {
           t += 0.02;
-          const g = ctx.createLinearGradient(0, 0, 0, cv.height);
-          g.addColorStop(0, '#07101c');
-          g.addColorStop(0.7, '#0f1f30');
-          g.addColorStop(1, '#1a2736');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          // Aurora
-          ctx.fillStyle = 'rgba(16,185,129,0.12)';
+          // Atmospheric winter sky
+          const sky = ctx.createLinearGradient(0, 0, 0, ph);
+          sky.addColorStop(0, '#050c15');
+          sky.addColorStop(0.55, '#0e1f30');
+          sky.addColorStop(1, '#1d3042');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, pw, ph);
+          // Volumetric Citadel glow
+          const glow = ctx.createRadialGradient(258, 72, 6, 258, 72, 110);
+          glow.addColorStop(0, 'rgba(102,192,244,0.28)');
+          glow.addColorStop(1, 'rgba(102,192,244,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, pw, ph);
+          // Distant mist
+          ctx.fillStyle = 'rgba(130,170,205,0.08)';
+          ctx.fillRect(0, 95, pw, 75);
+          // Combine Citadel spire
+          ctx.fillStyle = '#09111b';
           ctx.beginPath();
-          ctx.ellipse(180 + Math.sin(t) * 28, 42, 160, 26, -0.1, 0, Math.PI * 2);
-          ctx.fill();
-          // Citadel silhouette
-          ctx.fillStyle = '#090f17';
-          ctx.fillRect(260, 22, 18, 120);
-          ctx.fillRect(256, 48, 26, 8);
-          ctx.fillRect(20, 88, 60, 60);
-          ctx.fillRect(92, 102, 46, 46);
-          ctx.fillRect(298, 92, 54, 56);
-          // String lights
-          const colors = ['#ff7700', '#e63946', '#10b981', '#66c0f4'];
-          ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-          ctx.beginPath();
-          ctx.moveTo(0, 20);
-          ctx.quadraticCurveTo(180, 46, 360, 18);
-          ctx.stroke();
-          for (let i = 0; i < 11; i++) {
-            const lx = 18 + i * 32;
-            const ly = 20 + Math.sin((i / 10) * Math.PI) * 14;
-            ctx.fillStyle = colors[(i + Math.floor(t * 2)) % colors.length];
-            ctx.beginPath();
-            ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          // Snow floor
-          ctx.fillStyle = '#dce8f5';
-          ctx.fillRect(0, 144, cv.width, 26);
-          // Sled
-          const sx = 180 + Math.sin(t * 1.4) * 75;
-          ctx.fillStyle = '#ff7700';
-          ctx.fillRect(sx - 20, 126, 40, 12);
+          ctx.moveTo(246, ph); ctx.lineTo(250, 12); ctx.lineTo(266, 12); ctx.lineTo(270, ph); ctx.closePath(); ctx.fill();
           ctx.fillStyle = '#66c0f4';
+          ctx.fillRect(256, 20, 4, 120);
+          ctx.fillStyle = '#e63946';
+          if (Math.floor(t * 2) % 2 === 0) { ctx.beginPath(); ctx.arc(258, 10, 2.5, 0, Math.PI * 2); ctx.fill(); }
+          // Searchlight
+          ctx.save();
+          ctx.globalAlpha = 0.09;
+          ctx.fillStyle = '#a5d8ff';
           ctx.beginPath();
-          ctx.arc(sx, 124, 6, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(258, 22);
+          ctx.lineTo(150 + Math.sin(t) * 60, ph);
+          ctx.lineTo(210 + Math.sin(t) * 60, ph);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+          // Soviet panel blocks
+          const blds = [[8,72,56,98],[70,92,46,78],[124,106,40,64],[286,78,66,92]];
+          blds.forEach(([x,y,w,h], bi) => {
+            ctx.fillStyle = '#0c1520';
+            ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = '#d4e4f2';
+            ctx.fillRect(x - 1, y - 2, w + 2, 4);
+            for (let wy = y + 10; wy < y + h - 18; wy += 12) {
+              for (let wx = x + 6; wx < x + w - 8; wx += 11) {
+                if ((wx + wy + bi * 7) % 3 === 0) {
+                  ctx.fillStyle = (wx + bi) % 2 === 0 ? 'rgba(255,190,105,0.62)' : 'rgba(102,192,244,0.45)';
+                  ctx.fillRect(wx, wy, 5, 6);
+                }
+              }
+            }
+          });
+          // String lights
+          const lcols = ['#ff7700', '#e63946', '#10b981', '#66c0f4'];
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(0, 18); ctx.quadraticCurveTo(pw/2, 46, pw, 16); ctx.stroke();
+          for (let i = 0; i < 12; i++) {
+            const u = i / 11;
+            const lx = u * pw;
+            const ly = (1 - u) * (1 - u) * 18 + 2 * (1 - u) * u * 46 + u * u * 16;
+            const col = lcols[(i + Math.floor(t * 2.5)) % lcols.length];
+            const lg = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, 10);
+            lg.addColorStop(0, col); lg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx, ly, 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+          // Snow bridge deck
+          ctx.fillStyle = '#182433'; ctx.fillRect(0, 146, pw, 24);
+          ctx.fillStyle = '#dce8f5'; ctx.fillRect(0, 144, pw, 6);
+          // Detailed mini sleigh-drone
+          const sx = pw/2 + Math.sin(t * 1.2) * 76;
+          ctx.fillStyle = '#66c0f4';
+          ctx.beginPath(); ctx.ellipse(sx, 140, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff7700';
+          ctx.beginPath(); ctx.roundRect(sx - 20, 126, 40, 11, 4); ctx.fill();
+          ctx.fillStyle = '#0b0f14';
+          ctx.font = 'bold 9px Chakra Petch, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('λ', sx, 134);
           // Snowflakes
-          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
           for (const f of flakes) {
-            f.y += f.s;
-            f.x += Math.sin(t + f.r) * 0.3;
-            if (f.y > cv.height) { f.y = -4; f.x = Math.random() * cv.width; }
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fill();
+            f.y += f.s; f.x += Math.sin(t + f.r) * 0.35;
+            if (f.y > ph) { f.y = -3; f.x = Math.random() * pw; }
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
           }
           requestAnimationFrame(draw);
         }
@@ -10762,6 +10797,28 @@
       const startBtn = document.getElementById('sledStartBtn');
       const closeBtn = document.getElementById('sledCloseBtn');
       const muteBtn = document.getElementById('sledMuteBtn');
+      const pauseBtn = document.getElementById('sledPauseBtn');
+      let paused = false;
+
+      function togglePause() {
+        if (!backdrop || !backdrop.classList.contains('active') || !state || !overlay.classList.contains('hidden')) {
+          if (paused) {
+            paused = false;
+            overlay.classList.add('hidden');
+            running = true;
+            step();
+          }
+          return;
+        }
+        paused = true;
+        running = false;
+        if (animId) cancelAnimationFrame(animId);
+        oTitle.textContent = 'PAUSED';
+        oQuip.textContent = '"Test suspended. Resume when your holiday efficiency recovers."';
+        startBtn.textContent = '▶ Resume Mission';
+        overlay.classList.remove('hidden');
+      }
+      if (pauseBtn) pauseBtn.addEventListener('click', togglePause);
       const hSector = document.getElementById('sledHudSector');
       const hScore = document.getElementById('sledHudScore');
       const hCombo = document.getElementById('sledHudCombo');
@@ -10791,7 +10848,7 @@
         if (hSector) hSector.textContent = state.sector + '/3';
         if (hScore) hScore.textContent = String(state.score);
         if (hCombo) hCombo.textContent = 'x' + state.combo;
-        if (hLives) hLives.textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, state.maxLives - state.lives));
+        if (hLives) hLives.textContent = '■'.repeat(Math.max(0, state.lives)) + '□'.repeat(Math.max(0, state.maxLives - state.lives));
       }
 
       function burst(x, y, color, count = 12) {
@@ -11025,152 +11082,470 @@
         animId = requestAnimationFrame(step);
       }
 
+      // Custom Valve-Universe Sprite Renderers (ZERO emojis on canvas)
+      function drawGiftSprite(ctx, x, y, r, seed) {
+        const palettes = [
+          { box: '#b91c1c', hi: '#ef4444', rib: '#facc15', glow: 'rgba(250,204,21,0.35)' },
+          { box: '#047857', hi: '#10b981', rib: '#e2e8f0', glow: 'rgba(16,185,129,0.35)' },
+          { box: '#1d4ed8', hi: '#3b82f6', rib: '#f97316', glow: 'rgba(102,192,244,0.38)' }
+        ];
+        const p = palettes[Math.abs(seed || 0) % palettes.length];
+        ctx.save();
+        ctx.translate(x, y);
+        const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, r * 1.9);
+        halo.addColorStop(0, p.glow); halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+        // Box body
+        const s = r * 1.7;
+        ctx.fillStyle = p.box;
+        ctx.beginPath(); ctx.roundRect(-s/2, -s/2 + 2, s, s - 2, 3); ctx.fill();
+        // Lid bevel
+        ctx.fillStyle = p.hi;
+        ctx.beginPath(); ctx.roundRect(-s/2 - 1.5, -s/2, s + 3, 7, 2); ctx.fill();
+        // Satin ribbons
+        ctx.fillStyle = p.rib;
+        ctx.fillRect(-2.6, -s/2, 5.2, s);
+        ctx.fillRect(-s/2, 0, s, 4.6);
+        // Fluffy bow loops
+        ctx.strokeStyle = p.rib; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(-5, -s/2 - 2, 5, 3, -0.45, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(5, -s/2 - 2, 5, 3, 0.45, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.25;
+        ctx.fillRect(-s/2 + 2, -s/2 + 1, s - 4, 2);
+        ctx.restore();
+      }
+
+      function drawCompanionCube(ctx, x, y, r, rot) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        const s = r * 1.9;
+        const h = s / 2;
+        // Soft pink/cyan aperture glow
+        const gl = ctx.createRadialGradient(0, 0, 4, 0, 0, s);
+        gl.addColorStop(0, 'rgba(244,114,182,0.38)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.fill();
+        // Dark steel chassis
+        ctx.fillStyle = '#2d3748';
+        ctx.beginPath(); ctx.roundRect(-h, -h, s, s, 4); ctx.fill();
+        // White/grey corner bumpers
+        ctx.fillStyle = '#cbd5e1';
+        const c = 8;
+        ctx.fillRect(-h, -h, c, c); ctx.fillRect(h - c, -h, c, c);
+        ctx.fillRect(-h, h - c, c, c); ctx.fillRect(h - c, h - c, c, c);
+        // Inner recessed plate
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-h + 4, -h + 4, s - 8, s - 8);
+        // Pink trim lines
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.6;
+        ctx.strokeRect(-h + 6, -h + 6, s - 12, s - 12);
+        // Center circle & heart
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.moveTo(0, 4.5);
+        ctx.bezierCurveTo(-6, 0, -6, -5, 0, -2);
+        ctx.bezierCurveTo(6, -5, 6, 0, 0, 4.5);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawHeadcrab(ctx, x, y, r, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        const wig = Math.sin(t * 14 + x * 0.1) * 3.5;
+        // Articulated spindly legs
+        ctx.strokeStyle = '#8b5e3c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], i) => {
+          const bend = (i % 2 === 0 ? wig : -wig);
+          ctx.beginPath();
+          ctx.moveTo(sx * 8, sy * 3);
+          ctx.lineTo(sx * 17, sy * 8 + bend * 0.5);
+          ctx.lineTo(sx * 21, sy * 16 + bend);
+          ctx.stroke();
+        });
+        // Fleshy arched carapace
+        const grad = ctx.createRadialGradient(-3, -4, 2, 0, 0, r * 1.15);
+        grad.addColorStop(0, '#d6a47c');
+        grad.addColorStop(0.65, '#9d6b47');
+        grad.addColorStop(1, '#5a3622');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 1.05, r * 0.78, 0, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.lineTo(r * 0.7, r * 0.35);
+        ctx.lineTo(-r * 0.7, r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        // Dark underside maw
+        ctx.fillStyle = '#3b1518';
+        ctx.beginPath(); ctx.ellipse(0, 5, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+        // Spine highlight
+        ctx.strokeStyle = 'rgba(255,220,185,0.45)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -1, r * 0.65, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCombineDrone(ctx, x, y, r, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        const rot = Math.sin(t * 4 + y * 0.05) * 0.14;
+        ctx.rotate(rot);
+        // Side fins/antennae
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-18, -6); ctx.lineTo(-26, -12); ctx.moveTo(18, -6); ctx.lineTo(26, -12); ctx.stroke();
+        // Armored hex shell
+        ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#66c0f4'; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          const px = Math.cos(a) * (r * 1.12);
+          const py = Math.sin(a) * (r * 0.92);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Rotating crimson optic eye
+        const eg = ctx.createRadialGradient(0, 1, 1, 0, 1, 9);
+        eg.addColorStop(0, '#fff'); eg.addColorStop(0.4, '#ef4444'); eg.addColorStop(1, 'rgba(239,68,68,0)');
+        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(0, 1, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, 1, 4.2, 0, Math.PI * 2); ctx.fill();
+        // Top mini beacon
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-5, -r * 0.9, 10, 3);
+        ctx.restore();
+      }
+
+      function drawHolidayCore(ctx, x, y, r, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, r * 1.9);
+        halo.addColorStop(0, 'rgba(102,192,244,0.55)'); halo.addColorStop(0.6, 'rgba(250,204,21,0.22)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+        // Outer metallic ring
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        // Inner dark shell
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
+        // Handles
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.12, -0.6, 0.6); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.12, Math.PI - 0.6, Math.PI + 0.6); ctx.stroke();
+        // Glowing iris
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(Math.sin(t * 5) * 2, Math.cos(t * 5) * 1.5, r * 0.36, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-1, -1, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawGoldenTicket(ctx, x, y, r, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin(t * 4) * 0.22);
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2.2);
+        g.addColorStop(0, 'rgba(250,204,21,0.55)'); g.addColorStop(1, 'rgba(250,204,21,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2); ctx.fill();
+        const tg = ctx.createLinearGradient(-18, -10, 18, 10);
+        tg.addColorStop(0, '#fde047'); tg.addColorStop(0.5, '#f59e0b'); tg.addColorStop(1, '#fef08a');
+        ctx.fillStyle = tg; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(-20, -11, 40, 22, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0b0f14'; ctx.font = 'bold 9px JetBrains Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('-90% λ', 0, 0);
+        ctx.restore();
+      }
+
+      function drawMedCell(ctx, x, y, r) {
+        ctx.save();
+        ctx.translate(x, y);
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.8);
+        g.addColorStop(0, 'rgba(16,185,129,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#064e3b'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-12, -13, 24, 26, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(-6, -16, 12, 3);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(-2.5, -6, 5, 12); ctx.fillRect(-6, -2.5, 12, 5);
+        ctx.restore();
+      }
+
+      function drawPlayerSled(ctx, px, py, vx, t, pulseCd) {
+        ctx.save();
+        ctx.translate(px, py);
+        const tilt = Math.max(-0.22, Math.min(0.22, vx * 0.025));
+        ctx.rotate(tilt);
+
+        // Repulsor glow under sled
+        const rep = ctx.createRadialGradient(0, 18, 4, 0, 18, 44);
+        rep.addColorStop(0, 'rgba(102,192,244,0.65)'); rep.addColorStop(0.55, 'rgba(102,192,244,0.16)'); rep.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rep; ctx.beginPath(); ctx.ellipse(0, 16, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Steel curved sled runners
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-36, 14); ctx.lineTo(30, 14);
+        ctx.quadraticCurveTo(42, 14, 42, 3);
+        ctx.stroke();
+
+        // Rear thruster exhaust
+        const flame = 10 + Math.sin(t * 45) * 4;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.ellipse(-34, 4, flame * 0.7, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Industrial armored chassis
+        const bodyGrad = ctx.createLinearGradient(-32, -12, 32, 12);
+        bodyGrad.addColorStop(0, '#c2410c'); bodyGrad.addColorStop(0.5, '#ff7700'); bodyGrad.addColorStop(1, '#ea580c');
+        ctx.fillStyle = bodyGrad; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-34, 10); ctx.lineTo(-26, -8); ctx.lineTo(20, -10); ctx.lineTo(36, 4); ctx.lineTo(32, 10);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Cockpit Aperture canopy
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(4, -10, 16, 8, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#66c0f4'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = 'rgba(102,192,244,0.35)';
+        ctx.beginPath(); ctx.ellipse(2, -12, 9, 3.5, -0.1, 0, Math.PI * 2); ctx.fill();
+
+        // Glowing Gravity Pulse coil on nose
+        ctx.fillStyle = pulseCd > 0 ? '#64748b' : '#38bdf8';
+        ctx.beginPath(); ctx.arc(33, 2, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        // Lambda emblem
+        ctx.fillStyle = '#0b0f14';
+        ctx.font = 'bold 14px Chakra Petch, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('λ', -4, 1);
+
+        ctx.restore();
+      }
+
+      function drawBossMachine(ctx, b, t) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        // Hanging armored cable conduits to ceiling
+        ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(-32, -b.y); ctx.lineTo(-26, -24); ctx.moveTo(32, -b.y); ctx.lineTo(26, -24); ctx.stroke();
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-32, -b.y); ctx.lineTo(-26, -24); ctx.moveTo(32, -b.y); ctx.lineTo(26, -24); ctx.stroke();
+
+        // Shield energy arcs
+        for (let i = 0; i < b.hp; i++) {
+          ctx.strokeStyle = 'rgba(102,192,244,' + (0.35 + 0.15 * Math.sin(t * 6 + i)) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, 62 + i * 7, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+        }
+
+        // Main chassis
+        ctx.fillStyle = b.flash > 0 ? '#ffffff' : '#1e293b';
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-64, -26, 128, 52, 10); ctx.fill(); ctx.stroke();
+        // Side turret wings
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-76, -12, 14, 24); ctx.fillRect(62, -12, 14, 24);
+        // Festive Santa cap mounted on GLaDOS chassis
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath(); ctx.moveTo(-32, -26); ctx.lineTo(2, -58); ctx.lineTo(24, -26); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-36, -28, 64, 7);
+        ctx.beginPath(); ctx.arc(2, -58, 6, 0, Math.PI * 2); ctx.fill();
+
+        // Glowing central optic eye
+        const eg = ctx.createRadialGradient(0, 2, 2, 0, 2, 20);
+        eg.addColorStop(0, '#fff'); eg.addColorStop(0.35, '#ff7700'); eg.addColorStop(0.75, '#e63946'); eg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(0, 2, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 2, 7, 0, Math.PI * 2); ctx.fill();
+
+        // Label
+        ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('G.L.A.D.O.S. MK-XMAS  //  SHIELD ' + b.hp + '/' + b.maxHp, 0, 42);
+        ctx.restore();
+      }
+
+      // Main 2.5D City 17 Winter Scene Renderer
       function drawFrame() {
         const ctx = canvas.getContext('2d');
         ctx.save();
         if (state.shake > 0) {
           ctx.translate((Math.random() - 0.5) * state.shake * 2, (Math.random() - 0.5) * state.shake * 2);
         }
-        // Sky gradient per sector
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, state.sector === 3 ? '#1c0c14' : state.sector === 2 ? '#081726' : '#07111e');
-        bg.addColorStop(0.75, state.sector === 3 ? '#261420' : '#0e2236');
-        bg.addColorStop(1, '#1a2736');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
 
-        // Aurora
-        ctx.fillStyle = state.sector === 3 ? 'rgba(230,57,70,0.12)' : 'rgba(16,185,129,0.11)';
-        ctx.beginPath();
-        ctx.ellipse(W / 2 + Math.sin(state.time) * 70, 95, 310, 42, -0.06, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Distant Citadel skyline
-        ctx.fillStyle = '#080e16';
-        ctx.fillRect(610, 40, 34, 410);
-        ctx.fillRect(598, 120, 58, 14);
-        ctx.fillRect(40, 300, 110, 150);
-        ctx.fillRect(170, 330, 88, 120);
-        ctx.fillRect(690, 290, 95, 160);
-
-        // Hanging string lights
-        const lightCols = ['#ff7700', '#e63946', '#10b981', '#66c0f4'];
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(0, 26);
-        ctx.quadraticCurveTo(W / 2, 64, W, 26);
-        ctx.stroke();
-        for (let i = 0; i < 19; i++) {
-          const lx = 26 + i * 41.5;
-          const ly = 26 + Math.sin((i / 18) * Math.PI) * 19;
-          ctx.fillStyle = lightCols[(i + Math.floor(state.time * 3)) % lightCols.length];
-          ctx.beginPath();
-          ctx.arc(lx, ly, 4, 0, Math.PI * 2);
-          ctx.fill();
+        // 1. Atmospheric winter sky gradient per sector
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        if (state.sector === 3) {
+          sky.addColorStop(0, '#12070c'); sky.addColorStop(0.55, '#24121b'); sky.addColorStop(1, '#36202a');
+        } else if (state.sector === 2) {
+          sky.addColorStop(0, '#040d18'); sky.addColorStop(0.55, '#0b2236'); sky.addColorStop(1, '#193549');
+        } else {
+          sky.addColorStop(0, '#050c16'); sky.addColorStop(0.55, '#0f2033'); sky.addColorStop(1, '#203347');
         }
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
-        // Snowy deck floor
-        ctx.fillStyle = '#dce8f5';
-        ctx.fillRect(0, H - 30, W, 30);
+        // 2. Subtle volumetric aurora / atmospheric glow
+        const aGlow = ctx.createRadialGradient(590, 140, 20, 590, 140, 310);
+        aGlow.addColorStop(0, state.sector === 3 ? 'rgba(230,57,70,0.22)' : 'rgba(102,192,244,0.22)');
+        aGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aGlow; ctx.fillRect(0, 0, W, H);
+
+        // 3. Distant misty City 17 skyline + iconic Combine Citadel
+        const citX = 590 - (state.px - W/2) * 0.03;
+        ctx.fillStyle = '#08101a';
+        ctx.beginPath();
+        ctx.moveTo(citX - 28, H); ctx.lineTo(citX - 18, 22); ctx.lineTo(citX + 18, 22); ctx.lineTo(citX + 28, H); ctx.closePath(); ctx.fill();
+        // Citadel stepped armor ribs
+        ctx.fillStyle = '#0f1c2b';
+        for (let y = 55; y < 380; y += 34) {
+          ctx.fillRect(citX - 24, y, 48, 8);
+        }
+        // Glowing Citadel reactor seam
+        const seamCol = state.sector === 3 ? '#e63946' : '#66c0f4';
+        ctx.fillStyle = seamCol;
+        ctx.fillRect(citX - 2, 34, 4, 340);
+        // Blinking beacon
+        if (Math.floor(state.time * 2) % 2 === 0) {
+          const bg = ctx.createRadialGradient(citX, 20, 1, citX, 20, 18);
+          bg.addColorStop(0, '#e63946'); bg.addColorStop(1, 'rgba(230,57,70,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(citX, 20, 18, 0, Math.PI * 2); ctx.fill();
+        }
+        // Sweeping Combine searchlight cone
+        ctx.save();
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = '#99d5ff';
+        const sw = Math.sin(state.time * 0.7) * 190;
+        ctx.beginPath();
+        ctx.moveTo(citX, 46);
+        ctx.lineTo(citX - 280 + sw, H);
+        ctx.lineTo(citX - 140 + sw, H);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // 4. Midground Soviet panel-block apartments with lit windows & snowcaps
+        const parallaxX = -(state.px - W/2) * 0.07;
+        const blocks = [
+          [-20, 205, 118, 265], [108, 240, 96, 230], [218, 275, 84, 195],
+          [340, 290, 90, 180], [452, 250, 88, 220], [648, 215, 108, 255], [748, 260, 88, 210]
+        ];
+        blocks.forEach(([bx, by, bw, bh], bi) => {
+          const x = bx + parallaxX;
+          ctx.fillStyle = '#0c1622';
+          ctx.fillRect(x, by, bw, bh);
+          // Rooftop snow cap
+          ctx.fillStyle = '#c8d9ea';
+          ctx.fillRect(x - 2, by - 4, bw + 4, 6);
+          // Side structural pipe
+          ctx.fillStyle = '#162435';
+          ctx.fillRect(x + bw - 8, by, 4, bh);
+          // Window grid
+          for (let wy = by + 18; wy < H - 70; wy += 24) {
+            for (let wx = x + 12; wx < x + bw - 18; wx += 18) {
+              const hash = (wx * 3 + wy * 7 + bi * 19) % 11;
+              if (hash < 3) {
+                ctx.fillStyle = hash === 0 ? 'rgba(255,188,92,0.58)' : 'rgba(102,192,244,0.34)';
+                ctx.fillRect(wx, wy, 9, 12);
+              } else {
+                ctx.fillStyle = 'rgba(15,28,44,0.75)';
+                ctx.fillRect(wx, wy, 9, 12);
+              }
+            }
+          }
+        });
+
+        // 5. Drifting mist band for depth
+        const mist = ctx.createLinearGradient(0, H - 185, 0, H - 30);
+        mist.addColorStop(0, 'rgba(140,180,215,0)');
+        mist.addColorStop(1, state.sector === 3 ? 'rgba(180,80,95,0.16)' : 'rgba(140,185,220,0.16)');
+        ctx.fillStyle = mist; ctx.fillRect(0, H - 185, W, 155);
+
+        // 6. Multi-strand festive Christmas string lights with warm bloom
+        const lcols = ['#ff7700', '#ef4444', '#10b981', '#66c0f4', '#facc15'];
+        const drawStrand = (y0, sag, count, speed) => {
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(0, y0); ctx.quadraticCurveTo(W/2, y0 + sag, W, y0); ctx.stroke();
+          for (let i = 0; i < count; i++) {
+            const u = (i + 0.5) / count;
+            const lx = u * W;
+            const ly = (1-u)*(1-u)*y0 + 2*(1-u)*u*(y0+sag) + u*u*y0;
+            const col = lcols[(i + Math.floor(state.time * speed)) % lcols.length];
+            const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 14);
+            lg.addColorStop(0, col); lg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(lx, ly, 2.2, 0, Math.PI * 2); ctx.fill();
+          }
+        };
+        drawStrand(24, 52, 20, 2.6);
+        drawStrand(78, 34, 14, 1.8);
+
+        // 7. Foreground industrial skybridge snow deck with λ markers & reflection
+        ctx.fillStyle = '#14202e'; ctx.fillRect(0, H - 36, W, 36);
+        ctx.fillStyle = '#dce8f5'; ctx.fillRect(0, H - 38, W, 9);
+        ctx.strokeStyle = '#2c4159'; ctx.lineWidth = 2;
+        for (let gx = 0; gx < W; gx += 48) {
+          ctx.beginPath(); ctx.moveTo(gx, H - 30); ctx.lineTo(gx + 24, H); ctx.stroke();
+        }
         ctx.fillStyle = '#ff7700';
-        for (let x = 20; x < W; x += 90) ctx.fillRect(x, H - 14, 34, 4);
+        for (let x = 24; x < W; x += 96) ctx.fillRect(x, H - 18, 38, 4);
 
-        // Turret laser beams
+        // 8. Aperture Sentry Turret laser beams
         for (const b of state.beams) {
+          // Small overhead turret silhouette
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath(); ctx.roundRect(b.x - 11, 2, 22, 18, 6); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(b.x, 12, 4, 0, Math.PI * 2); ctx.fill();
           if (b.warn > 0) {
-            ctx.strokeStyle = 'rgba(230,57,70,0.55)';
-            ctx.setLineDash([8, 8]);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(b.x, 0);
-            ctx.lineTo(b.x, H - 30);
-            ctx.stroke();
-            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(239,68,68,0.6)'; ctx.setLineDash([7, 7]); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(b.x, 18); ctx.lineTo(b.x, H - 36); ctx.stroke(); ctx.setLineDash([]);
           } else {
-            ctx.fillStyle = 'rgba(239,68,68,0.88)';
-            ctx.fillRect(b.x - 10, 0, 20, H - 30);
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(b.x - 3, 0, 6, H - 30);
+            const beamG = ctx.createLinearGradient(b.x - 16, 0, b.x + 16, 0);
+            beamG.addColorStop(0, 'rgba(239,68,68,0)'); beamG.addColorStop(0.5, 'rgba(255,80,80,0.95)'); beamG.addColorStop(1, 'rgba(239,68,68,0)');
+            ctx.fillStyle = beamG; ctx.fillRect(b.x - 16, 18, 32, H - 54);
+            ctx.fillStyle = '#fff'; ctx.fillRect(b.x - 2.5, 18, 5, H - 54);
           }
         }
 
-        // Boss: G.L.A.D.O.S. Mk-XMAS
-        if (state.boss) {
-          const b = state.boss;
-          ctx.fillStyle = b.flash > 0 ? '#fff' : '#24303e';
-          ctx.strokeStyle = '#e63946';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(b.x - 56, b.y - 26, 112, 52, 12);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ff7700';
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fff';
-          ctx.font = 'bold 11px JetBrains Mono, monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('MK-XMAS SHIELD ' + b.hp + '/' + b.maxHp, b.x, b.y - 34);
-        }
+        // 9. Boss: G.L.A.D.O.S. Mk-XMAS
+        if (state.boss) drawBossMachine(ctx, state.boss, state.time);
 
-        // Pulse ring
+        // 10. Gravity Pulse Wave
         if (state.pulseWave > 0) {
           ctx.strokeStyle = 'rgba(102,192,244,' + state.pulseWave + ')';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(state.px, state.py, (1 - state.pulseWave) * 190 + 25, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(state.px, state.py, (1 - state.pulseWave) * 195 + 22, 0, Math.PI * 2); ctx.stroke();
         }
 
-        // Entities
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // 11. Custom Valve-Universe Entities
         for (const e of state.entities) {
-          ctx.font = '28px sans-serif';
-          const icon = e.kind === 'gift' ? '🎁'
-            : e.kind === 'cube' ? '🧊'
-            : e.kind === 'ticket' ? '🎫'
-            : e.kind === 'med' ? '💚'
-            : e.kind === 'core' ? '🔵'
-            : e.kind === 'drone' ? '🛸'
-            : '🦀';
-          ctx.fillText(icon, e.x, e.y);
+          if (e.kind === 'gift') drawGiftSprite(ctx, e.x, e.y, e.r, Math.round(e.x));
+          else if (e.kind === 'cube') drawCompanionCube(ctx, e.x, e.y, e.r, state.time * 1.4 + e.y * 0.01);
+          else if (e.kind === 'crab') drawHeadcrab(ctx, e.x, e.y, e.r, state.time);
+          else if (e.kind === 'drone') drawCombineDrone(ctx, e.x, e.y, e.r, state.time);
+          else if (e.kind === 'core') drawHolidayCore(ctx, e.x, e.y, e.r, state.time);
+          else if (e.kind === 'ticket') drawGoldenTicket(ctx, e.x, e.y, e.r, state.time);
+          else if (e.kind === 'med') drawMedCell(ctx, e.x, e.y, e.r);
         }
 
-        // Player Sleigh-Drone
-        ctx.fillStyle = '#ff7700';
-        ctx.beginPath();
-        ctx.roundRect(state.px - 30, state.py - 10, 60, 22, 8);
-        ctx.fill();
-        ctx.fillStyle = '#0b0f14';
-        ctx.font = 'bold 15px Chakra Petch, sans-serif';
-        ctx.fillText('λ', state.px, state.py + 2);
-        ctx.fillStyle = '#66c0f4';
-        ctx.beginPath();
-        ctx.arc(state.px, state.py - 16, 7, 0, Math.PI * 2);
-        ctx.fill();
+        // 12. Player Experimental HEV × Aperture Sleigh-Drone
+        drawPlayerSled(ctx, state.px, state.py, state.vx, state.time, state.pulseCd);
 
-        // Particles
+        // 13. Particles
         for (const p of state.particles) {
           ctx.globalAlpha = Math.max(0, p.life);
           ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
 
-        // Parallax Snow
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        // 14. Depth-layered parallax snowfall
         for (const f of bgFlakes) {
           f.y += f.s;
+          f.x += Math.sin(state.time * 1.2 + f.r) * 0.45;
           if (f.y > H) { f.y = -4; f.x = Math.random() * W; }
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = f.r > 2.6 ? 'rgba(255,255,255,0.62)' : 'rgba(215,235,255,0.78)';
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
         }
+
+        // 15. Subtle cinematic vignette
+        const vig = ctx.createRadialGradient(W/2, H/2, H * 0.35, W/2, H/2, W * 0.65);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+
         ctx.restore();
       }
 
@@ -11192,6 +11567,14 @@
       }
 
       if (startBtn) startBtn.addEventListener('click', () => {
+        if (paused) {
+          paused = false;
+          overlay.classList.add('hidden');
+          running = true;
+          getCtx();
+          step();
+          return;
+        }
         resetState();
         overlay.classList.add('hidden');
         running = true;
@@ -11211,6 +11594,7 @@
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
         if (e.key === ' ') { e.preventDefault(); firePulse(); }
+        if (e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePause(); }
         if (e.key === 'Escape') closeSledModal();
       });
       document.addEventListener('keyup', (e) => {
