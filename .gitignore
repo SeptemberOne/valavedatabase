@@ -6,3 +6,5 @@ node_modules/
 *.backup
 soundtracks/
 scripts/.private-import-state.json
+scripts/covers-cache/
+scripts/private-soundtracks-manifest.json
