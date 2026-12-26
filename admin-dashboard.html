@@ -1328,8 +1328,6 @@
             </div>
           </div>
 
-          <div id="privStDuplicateBanner" style="display:none;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);color:#fcd34d;padding:10px 14px;border-radius:8px;font-size:0.82rem;margin-bottom:12px;"></div>
-
           <div class="form-grid-2" style="margin-bottom:12px;">
             <div class="form-field">
               <label for="privStGameFilter">Filter by Game</label>
@@ -4225,7 +4223,6 @@
 
       // Private Imported Soundtrack Collection (Admin Only)
       const privStTotalCount = document.getElementById('privStTotalCount');
-      const privStDuplicateBanner = document.getElementById('privStDuplicateBanner');
       const privStGameFilter = document.getElementById('privStGameFilter');
       const privStSearchInput = document.getElementById('privStSearchInput');
       const privStFeedback = document.getElementById('privStFeedback');
@@ -4256,13 +4253,12 @@
         adminPrivSoundtracksBody.innerHTML = shown.map((t) => {
           const relKey = String(t.r2Key || '').replace(/^soundtracks\/private\//, '');
           const safeUrl = '/api/admin/soundtracks/private/file/' + relKey.split('/').map(encodeURIComponent).join('/');
-          const dupBadge = t.duplicateWarning ? ' <span class="system-badge" title="Duplicate folder detected">DUP</span>' : '';
           return `
             <tr>
               <td style="text-align:center;vertical-align:middle;">
                 <input type="checkbox" data-priv-eligible="${escapeHtml(t.id)}" ${t.publicEligible ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;accent-color:var(--lambda-orange);" title="Mark eligible for public streaming" />
               </td>
-              <td><span class="cat-pill">${escapeHtml(t.game || 'Valve')}</span><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">${escapeHtml(t.album || '')}${dupBadge}</div></td>
+              <td><span class="cat-pill">${escapeHtml(t.game || 'Valve')}</span><div style="font-size:0.74rem;color:var(--text-muted);margin-top:3px;">${escapeHtml(t.album || '')}</div></td>
               <td class="date-cell">${escapeHtml(String(t.trackNumber || ''))}</td>
               <td class="title-cell">${escapeHtml(t.title || t.filename)}<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400;">${escapeHtml(t.filename || '')}</div></td>
               <td class="date-cell">${escapeHtml(formatComicBytes(t.size))}</td>
@@ -4282,11 +4278,6 @@
           const games = [...new Set(privateTracks.map((t) => t.game).filter(Boolean))].sort();
           privStGameFilter.innerHTML = '<option value="all">All Games (' + privateTracks.length + ')</option>' +
             games.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
-          if (Array.isArray(data.duplicateFolders) && data.duplicateFolders.length) {
-            privStDuplicateBanner.style.display = 'block';
-            privStDuplicateBanner.innerHTML = '<strong>Duplicate folders preserved (not merged):</strong> ' +
-              data.duplicateFolders.map((d) => escapeHtml(d)).join(' | ');
-          }
           renderPrivateSoundtracks();
         } catch (_) {
           adminPrivSoundtracksBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ff8a93;padding:24px;">Failed to load private soundtrack archive.</td></tr>';
